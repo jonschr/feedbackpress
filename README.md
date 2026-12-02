@@ -2,7 +2,7 @@
 
 Visual feedback for WordPress, backed by one central FeedbackPress service.
 
-**0.5.4** requires an account key and compatible service; existing peer-sync feedback stays untouched and is not imported. The existing WordPress update feed offers this release to both legacy and central installations. After updating a legacy copy, connect an account key and select or create its central project in WordPress settings. See the [changelog](CHANGELOG.md).
+**0.5.5** requires an account key and compatible service; existing peer-sync feedback stays untouched and is not imported. The existing WordPress update feed offers this release to both legacy and central installations. After updating a legacy copy, connect an account key and select or create its central project in WordPress settings. See the [changelog](CHANGELOG.md).
 
 - Pin issues to page elements and discuss them with replies.
 - Capture screenshots and attach images, PDFs, spreadsheets or documents (15 MiB each).
@@ -28,7 +28,7 @@ Existing invited accounts are matched by email when an invitation is opened. The
 
 ## Shortcuts
 
-**C** toggles feedback mode, **T** selects text editing, **V** toggles issues, and **Escape** exits placement. **Command/Ctrl + Enter** submits a comment. Shortcuts leave typing fields alone.
+**C** toggles feedback mode, **T** selects text editing, **V** toggles issues, and **Escape** exits placement. **P** toggles private/public on your hovered sidebar issue; outside the sidebar it keeps its previous-issue/page-note function. **Command/Ctrl + Enter** submits a comment. Shortcuts leave typing fields alone.
 
 See [central service testing](docs/CENTRAL-TESTING.md) for the current pilot and agent commands.
 

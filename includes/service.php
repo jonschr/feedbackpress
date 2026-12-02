@@ -33,7 +33,7 @@ final class Service {
     public static function manager(string $method, string $path, $body = null, ?array $connection = null, bool $actor = false) {
         $c = $connection ?? self::connection();
         if (empty($c['manager'])) throw new \RuntimeException('Connect your FeedbackPress account in Settings → FeedbackPress.', 503);
-        return self::http($method, self::origin($c['service']) . '/v1' . $path, $c['manager'], $body, '', $actor);
+        $result = self::http($method, self::origin($c['service']) . '/v1' . $path, $c['manager'], $body, '', $actor); if ($method !== 'GET') API::invalidatePolls(); return $result;
     }
     public static function connectAccount(string $origin, string $key): array {
         $origin = self::origin($origin); $key = trim($key);
@@ -117,7 +117,7 @@ final class Service {
         if (class_exists(ReviewAccess::class, false) && !current_user_can('manage_options') && (settings()['mode'] === 'disabled' || (settings()['mode'] === 'admins' && !ReviewAccess::member($c) && !ReviewAccess::grant(null, $c)))) throw new \RuntimeException('Feedback is unavailable.', 403);
         if (empty($c['token']) || empty($c['project']) || !empty($c['disconnected'])) throw new \RuntimeException('Choose a project in Settings → FeedbackPress.', 503);
         $url = self::origin($c['service']) . '/v1/projects/' . $c['project'] . $path;
-        try { return self::http($method, $url, $c['token'], $body, $key, $actor || is_user_logged_in(), $raw, self::home(), is_user_logged_in(), !is_user_logged_in() ? Email_Verification::current($c) : null, $uploadMime); }
+        try { $result = self::http($method, $url, $c['token'], $body, $key, $actor || is_user_logged_in(), $raw, self::home(), is_user_logged_in(), !is_user_logged_in() ? Email_Verification::current($c) : null, $uploadMime); if ($method !== 'GET' && !($method === 'POST' && $path === '/sites')) API::invalidatePolls(); return $result; }
         catch (RemoteError $e) { if ($e->getCode() === 401 || in_array($e->remoteCode, ['site_disconnected','site_mismatch'], true)) { $c['disconnected'] = true; self::save($c); } throw $e; }
     }
     public static function http(string $method, string $url, string $token, $body = null, string $key = '', bool $actor = false, bool $raw = false, ?string $site = null, bool $ownerView = false, ?array $reviewer = null, ?string $uploadMime = null) {
@@ -140,7 +140,7 @@ final class Service {
         $start = microtime(true);
         $r = wp_remote_request($url, ['method' => $method, 'timeout' => $uploadMime !== null ? 60 : 25, 'redirection' => 0, 'sslverify' => true, 'user-agent' => 'FeedbackPress/' . VERSION . '; WordPress gateway', 'headers' => $headers, 'body' => $body === null ? null : ($method === 'PUT' ? $body : wp_json_encode($body)), 'limit_response_size' => 20 * 1024 * 1024]);
         $status = is_wp_error($r) ? 0 : wp_remote_retrieve_response_code($r);
-        Log::add(['operation' => $method, 'status' => $status, 'ms' => (int) ((microtime(true) - $start) * 1000), 'error' => is_wp_error($r) ? 'connection_failed' : '']);
+        Log::add(['operation' => $method, 'status' => $status, 'ms' => (int) ((microtime(true) - $start) * 1000), 'error' => is_wp_error($r) ? 'connection_failed' : '', 'transport' => is_wp_error($r) && preg_match('/cURL error (\d{1,3})\b/', $r->get_error_message(), $match) ? 'curl_' . $match[1] : '']);
         if (is_wp_error($r)) throw new \RuntimeException('Cannot reach the FeedbackPress service. Your unsaved changes are still here; try again.', 503);
         $bytes = wp_remote_retrieve_body($r);
         if ($status < 200 || $status >= 300) {

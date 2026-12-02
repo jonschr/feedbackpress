@@ -35,6 +35,39 @@ final class API {
         $path = rawurldecode(sanitize_text_field(wp_unslash($_SERVER['REQUEST_URI'] ?? '')));
         return str_contains($path, 'feedbackpress/v1/') && (isset($_SERVER['HTTP_X_WP_NONCE']) || str_contains($path, 'feedbackpress/v1/review-session')) ? false : $is_api;
     }
+    public static function invalidatePolls(): void { update_option('feedbackpress_poll_generation_v1', wp_generate_uuid4(), false); }
+    public static function poll(string $path, callable $read) {
+        $c = Service::ensureConnection();
+        $scope = [$c, Service::home(), get_current_user_id(), strtolower(trim(wp_get_current_user()->user_email)), settings()['mode'], is_user_logged_in() ? '' : ReviewAccess::cookie(), is_user_logged_in() ? '' : (Email_Verification::current($c)['email'] ?? '')];
+        $generation = get_option('feedbackpress_poll_generation_v1', '');
+        $key = 'fp_poll_' . hash_hmac('sha256', wp_json_encode([$scope, strtok($path, '?')]), wp_salt());
+        $cachedRead = function () use ($key, $generation, $path) {
+            $cached = get_transient($key);
+            return is_array($cached) && ($cached['generation'] ?? null) === $generation && ($cached['path'] ?? null) === $path ? $cached['data'] : null;
+        };
+        if (is_array($cached = $cachedRead())) return $cached;
+        $lock = $key . '_' . substr(hash('sha256', $generation . $path), 0, 16) . '_lock'; $owner = wp_generate_uuid4();
+        wp_cache_delete($lock, 'options'); $old = get_option($lock, []);
+        if ($old && ($old['expires'] ?? 0) < time()) delete_option($lock);
+        if (!add_option($lock, ['owner' => $owner, 'expires' => time() + 120], '', false)) {
+            for ($n = 0; $n < 20; $n++) {
+                usleep(100000);
+                if (is_array($cached = $cachedRead())) return $cached;
+            }
+            throw new \RuntimeException('Feedback is already refreshing. Try again shortly.', 503);
+        }
+        try {
+            // Another request may have filled the cache just before this lock was acquired.
+            if (is_array($cached = $cachedRead())) return $cached;
+            $data = $read();
+            // Oversized payloads bypass caching rather than expanding the per-reviewer storage bound.
+            if (is_array($data) && strlen(wp_json_encode($data)) <= 2 * 1024 * 1024) set_transient($key, ['generation' => $generation, 'path' => $path, 'data' => $data], 60);
+            return $data;
+        } finally {
+            wp_cache_delete($lock, 'options');
+            if ((get_option($lock, [])['owner'] ?? '') === $owner) delete_option($lock);
+        }
+    }
     public static function routes(): void {
         $route = function ($path, $methods, $callback, $permission = null) {
             register_rest_route('feedbackpress/v1', $path, ['methods' => $methods, 'permission_callback' => $permission ?? [self::class, 'write'], 'callback' => function ($r) use ($callback) {
@@ -43,7 +76,7 @@ final class API {
         };
         $read = [self::class, 'read']; $id = '/issues/(?P<id>[a-f0-9-]{36})';
         $route('/agent-guidance', 'GET', [Agent::class, 'guidance'], $read);
-        $route('/review-access', 'GET', fn() => Service::request('GET', '/review-access'), $read);
+        $route('/review-access', 'GET', fn() => self::poll('/review-access', fn() => Service::request('GET', '/review-access')), $read);
         $route('/review-access', 'POST', fn($r) => Service::request('POST', '/review-access', ['paused' => $r->get_param('paused')]), fn($r) => self::privateWrite($r));
         $route('/issues', 'GET', [self::class, 'listing'], $read);
         $route('/issues', 'POST', function ($r) {
@@ -97,25 +130,21 @@ final class API {
             $response->header('X-FeedbackPress-Binary', '1'); $response->set_data($file['body']); return $response;
         }, $read);
         $route('/sync/activity', 'POST', function ($r) {
-            $since = get_transient('feedbackpress_activity_v2');
-            if ($since !== false && !is_user_logged_in()) return ['network' => Service::connection()['project'], 'cursor' => (string) $since, 'state' => 'throttled'];
-            // Lock before network I/O to coalesce callers on this installation.
-            if ((int) get_option('feedbackpress_activity_lock_v2', 0) < time()) delete_option('feedbackpress_activity_lock_v2');
-            if (!add_option('feedbackpress_activity_lock_v2', time() + 60, '', false)) return ['state' => 'busy', 'network' => Service::connection()['project']];
-            try {
-                $cursor = (string) $r->get_param('since');
-                if ($cursor !== '0' && preg_match('/^\d{1,15}$/', $cursor)) {
+            $cursor = (string) $r->get_param('since');
+            if (!preg_match('/^\d{1,15}$/', $cursor)) $cursor = '0';
+            return self::poll('/sync/activity?since=' . $cursor, function () use ($cursor) {
+                if ($cursor !== '0') {
                     $changes = Service::request('GET', '/changes?after=' . $cursor);
                     if (!$changes['changes']) return ['network' => Service::connection()['project'], 'cursor' => $cursor, 'state' => 'unchanged'];
                 }
                 Service::request('POST', '/sites', ['url' => untrailingslashit(home_url())]);
-                $data = Service::snapshot(); set_transient('feedbackpress_activity_v2', $data['cursor'] ?: '0', 30);
+                $data = Service::snapshot();
                 return $data + ['network' => Service::connection()['project'], 'new_issues' => array_column($data['issues'], 'id')];
-            } finally { delete_option('feedbackpress_activity_lock_v2'); }
+            });
         }, $read);
-        $route('/reply-counts', 'GET', fn() => Service::request('GET', '/note-counts', null, '', true), fn() => self::privateRead());
+        $route('/reply-counts', 'GET', fn() => self::poll('/note-counts', fn() => Service::request('GET', '/note-counts', null, '', true)), fn() => self::privateRead());
         $notes = $id . '/notes';
-        $route($notes, 'GET', fn($r) => Service::request('GET', '/issues/' . $r['id'] . '/notes', null, '', true), fn() => self::privateRead());
+        $route($notes, 'GET', fn($r) => self::poll('/issues/' . $r['id'] . '/notes', fn() => Service::request('GET', '/issues/' . $r['id'] . '/notes', null, '', true)), fn() => self::privateRead());
         $route($notes, 'POST', fn($r) => Service::request('POST', '/issues/' . $r['id'] . '/notes', ['body' => $r->get_param('body'), 'kind' => $r->get_param('kind') ?? 'agent', 'agent' => $r->get_param('agent') ?? 'Agent'], self::key($r), true), fn($r) => self::privateWrite($r));
         $route($notes . '/(?P<note>[a-f0-9-]{36})(?P<convert>/convert)?', ['POST', 'DELETE'], function ($r) {
             $convert = (bool) $r->get_param('convert');

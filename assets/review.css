@@ -213,6 +213,18 @@ header { justify-content: space-between; margin-bottom: 12px; }
 .issue-row.is-selected .row-rail::before { background: color-mix(in srgb, var(--status-ink) 80%, var(--fp-ink)); }
 .issue-row:is(:hover, :has(:focus-visible)) .row-rail { color: var(--status-fill); }
 .issue-row:is(:hover, :has(:focus-visible)) .row-rail::before { transform: scaleX(1); }
+/* Private rails replace the normal solid status fill with equally opaque dots. */
+.issue-row[data-visibility=private] .row-rail { background: radial-gradient(var(--status-fill) 1.5px, transparent 1.6px) 0 0 / 4px 4px repeat; color: var(--status-ink); }
+.issue-row[data-visibility=private].is-selected .row-rail { background-image: radial-gradient(var(--status-ink) 1.5px, transparent 1.6px); }
+.issue-row[data-visibility=private] .row-rail::before { background: radial-gradient(var(--status-ink) 1.5px, transparent 1.6px) 0 0 / 4px 4px repeat; }
+.issue-row[data-visibility=private].is-selected .row-rail::before { background-image: radial-gradient(color-mix(in srgb, var(--status-ink) 80%, var(--fp-ink)) 1.5px, transparent 1.6px); }
+/* The independent mask gives the whole rail a continuous wavy right edge. */
+.issue-row[data-visibility=private] .row-rail { mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='12' viewBox='0 0 48 12'%3E%3Cpath d='M0 0H46Q50 3 46 6T46 12H0Z'/%3E%3C/svg%3E") 0 0 / 100% 12px repeat-y; }
+.issue-row[data-visibility=private] :is(.row-number, .row-replies) { background: var(--fp-surface); color: var(--status-ink); }
+.issue-row[data-visibility=private] .row-meta { flex-wrap: wrap; }
+.issue-row[data-visibility=private] .row-author { flex-shrink: 0; max-width: 100%; }
+.issue-row[data-visibility=private] .private-label { color: var(--fp-ink); font-weight: var(--fp-weight-strong); }
+@media (forced-colors: active) { .issue-row[data-visibility=private] .row-rail { mask: none; background: Canvas; } .issue-row[data-visibility=private] .row-rail::before { display: none; } }
 @media (prefers-reduced-motion: no-preference) and (hover: hover) {
   .row-rail { transition: color 60ms ease-out; }
   .row-rail::before { transition: transform 140ms cubic-bezier(.2, .65, .3, 1); }
@@ -363,7 +375,7 @@ header { justify-content: space-between; margin-bottom: 12px; }
 .thread-comment[data-visibility=private] { --fp-muted: var(--fp-private-ink); background: var(--fp-private-fill); }
 .thread-comment + .thread-comment { border-top: 1px solid var(--fp-line); }
 .issue-thread > .attachment-strip { padding-inline: 16px; }
-.issue-popup > :is(.note-confirm, .warning) { flex: none; margin: 8px 16px; }
+.issue-popup > .warning { flex: none; margin: 8px 16px; }
 .comment-copy { min-width: 0; }
 .comment-byline { font-size: var(--fp-text-meta); font-weight: var(--fp-weight-normal); line-height: 18px; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; margin: 8px 0 0; }
 .author-avatar { position: relative; display: inline-block; flex: none; width: 18px; height: 18px; overflow: hidden; border-radius: 50%; background: #f2f2ed; vertical-align: middle; align-self: center; }
@@ -598,12 +610,6 @@ header { justify-content: space-between; margin-bottom: 12px; }
 .note-actions:popover-open { display: grid; }
 .note-action { border: 0; padding: 8px 10px; background: transparent; text-align: start; }
 .note-action.is-destructive { color: var(--fp-danger); }
-.note-confirm { padding: 0 0 12px; margin: 0 0 12px; border: 0; border-bottom: 1px solid var(--fp-line); background: transparent; font-size: var(--fp-text-meta); line-height: 18px; }
-.issue-popup > .note-confirm { margin: 0; padding: 12px 16px; }
-.note-confirm-title { margin: 0 0 4px; color: var(--fp-ink); font-size: var(--fp-text-body); font-weight: var(--fp-weight-strong); line-height: 20px; }
-.note-confirm p { margin: 0 0 8px; color: var(--fp-muted); }
-.note-confirm .actions { justify-content: flex-end; gap: 4px; }
-.note-confirm button { min-height: 28px; padding: 4px 8px; font-size: var(--fp-text-meta); line-height: 18px; }
 
 .note-action-hint { max-width: 190px; padding: 8px 10px; font-size: var(--fp-text-meta); line-height: 16px; }
 
@@ -643,7 +649,6 @@ header { justify-content: space-between; margin-bottom: 12px; }
 .row-issue-actions .note-actions { pointer-events: auto; }
 .row-management { grid-column: 1 / -1; grid-row: 4; min-width: 0; margin-top: 10px; cursor: default; }
 .row-management :is(input, textarea) { width: 100%; min-width: 0; font-size: var(--fp-text-meta); }
-.row-management .note-confirm { margin: 0; padding: 0; border: 0; }
 .row-management .comment-editor { margin: 0; }
 @media (hover: none) { .row-issue-actions { opacity: 1; pointer-events: auto; } .row-issue-actions .note-actions-trigger { width: 30px; height: 32px; } .has-issue-actions .issue-open { padding-inline-end: 34px; } }
 

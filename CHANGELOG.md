@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.5 — December 2, 2026
+
+- Refresh feedback on page load/opening and poll once per minute only while a sidebar or conversation is visible.
+- Share short-lived polling results across browsers on the same installation and reviewer identity; invalidate them after saves and keep private data isolated.
+- Reuse page-pin reads and complete save responses to reduce redundant service requests; record safe cURL diagnostic codes for connection failures.
+- Apply Make private / Make public immediately, without a confirmation step. Hover your owned sidebar issue and press P to toggle privacy, with an immediate indicator and rollback on failure.
+- Distinguish private sidebar issues with a full dot-matrix status rail, a separate wavy edge, and a stronger Private · Only you label in light and dark appearance.
+
+No service deployment or database migration is required. Polling caches are bounded server-side WordPress transients; private results are scoped to the current reviewer.
+
 ## 0.5.4 — November 21, 2026
 
 - Include JFIF and DIB in attachment picking and drag/drop, completing the service format aliases.

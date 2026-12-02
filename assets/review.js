@@ -94,6 +94,8 @@
   if (!c.userName && c.verifiedReviewer) { name = c.verifiedReviewer.name; email = c.verifiedReviewer.email; actorId = c.verifiedReviewer.id || ''; }
   const sortLabels = { created_asc: 'Created: oldest first', created_desc: 'Created: newest first', updated_desc: 'Last edited: newest first', updated_asc: 'Last edited: oldest first', completed_desc: 'Completed: newest first', completed_asc: 'Completed: oldest first' };
   let reviewAccess = {paused:false,account_owner:false,can_create:true};
+  let syncTimer = null, syncBusy = false, syncAttempt = 0, syncCursor = c.cursor || 0;
+  let syncReady = false;
   let issues = [], pageIssues = [], selected = null, sort = 'created_asc', scope = 'all', grouping = 'page', scopePath = null, search = '', searchTimer, filter = ['todo', 'needs_info', 'review'], filterOpen = true, open = false, picking = false, busy = false, draft = null, screenshot = null, requestNumber = 0, issueRequest = 0, openingIssue = 0, uiSession = 0, pageLeaving = false, listPage = 1, total = 0;
   const viewKey = 'feedbackpress-view:' + c.home;
   const filterDisclosureKey = 'feedbackpress-status-drawer:' + c.home;
@@ -123,10 +125,10 @@
   let textHighlightsDirty = true;
   let showTextChanges = true, textPicking = false;
   try { showTextChanges=localStorage.getItem('feedbackpress-text-preview')!=='off'; } catch (_) {}
-  const privateNotes = new Map(), privateEditDrafts = new Map(), noteConfirmations = new Map();
+  const privateNotes = new Map(), privateEditDrafts = new Map();
   const privateReplyCounts = new Map();
   let replyCountRequest = 0;
-  const deletingIssues = new Set(), noteActionsInFlight = new Set();
+  const deletingIssues = new Set(), noteActionsInFlight = new Set(), sidebarPrivacy = new Map();
   let notesRequest = 0;
   const privateReply = new Set();
   const attachmentCache = new Map();
@@ -233,7 +235,6 @@
     removeStatusCount(id); issueCache.delete(id); issues = issues.filter(issue => issue.id !== id); pageIssues = pageIssues.filter(issue => issue.id !== id); privateNotes.delete(id);
     for (const [key,draft] of privateEditDrafts) if (draft.issue === id) privateEditDrafts.delete(key);
     for (const [key,draft] of editDrafts) if (draft.issue === id) editDrafts.delete(key);
-    for (const [key,pending] of noteConfirmations) if (pending.issueId === id) noteConfirmations.delete(key);
     if (listed) total = Math.max(0, total - 1);
     if (lightbox.dataset.issue === id) clearAttachments(true);
     if (selected?.id === id) { cancelLocate(); selected = null; issuePopup.replaceChildren(); issuePopup.hidden = true; clearAttachments(true); }
@@ -603,6 +604,7 @@
     toolbar.style.insetInlineEnd = visible && sidebarSide === 'right' ? '420px' : '';
     const room = visible && pageLayout === 'room' && !cacheDenied ? sidebarSide : null;
     fitPage(room);
+    if (syncReady && !reviewOpen()) { clearTimeout(syncTimer); syncTimer = null; }
     saveView();
   }
   function captureListScroll() {
@@ -824,7 +826,7 @@
     }
     const currentActor = response.headers.get('X-FeedbackPress-Actor-Id');
     if (c.privateNotes && currentActor !== null && currentActor !== (c.authorId || '')) {
-      c.privateNotes = false; ownRevisions.clear(); privateIssueIds.clear(); pendingRequests.clear(); try { sessionStorage.removeItem(revisionsKey); } catch (_) {} for (const [id,job] of sharedJobs) if (job.private) sharedJobs.delete(id); renderJobs(); privateNotes.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); noteConfirmations.clear(); editDrafts.clear(); replyDrafts.clear(); replyFiles.clear();
+      c.privateNotes = false; ownRevisions.clear(); privateIssueIds.clear(); pendingRequests.clear(); try { sessionStorage.removeItem(revisionsKey); } catch (_) {} for (const [id,job] of sharedJobs) if (job.private) sharedJobs.delete(id); renderJobs(); privateNotes.clear(); sidebarPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); replyDrafts.clear(); replyFiles.clear();
       projectCounts = null; statusCounts = null; countedStatuses.clear(); issueCache.clear(); issues = []; pageIssues = []; selected = null; collapsedPages.clear(); sharedPagePaths.clear(); cacheDenied = true; notesRequest++;
       clearAttachments(true); clearEnvironments(); clearSharing(); dismissInterface(); issuePopup.replaceChildren();
       try { sessionStorage.removeItem(cacheKey); } catch (_) {}
@@ -842,7 +844,7 @@
         cancelLocate(); issueCache.clear(); collapsedPages.clear(); sharedPagePaths.clear(); clearAttachments(true); cacheDenied = true;
         if (cacheSaveTimer !== null) clearTimeout(cacheSaveTimer); cacheSaveTimer = null;
         try { sessionStorage.removeItem(cacheKey); } catch (_) {}
-        issues = []; pageIssues = []; selected = null; statusCounts = null; projectCounts = null; countedStatuses.clear(); knownIssues = null; notesRequest++; privateNotes.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); noteConfirmations.clear(); editDrafts.clear(); threadScrolls.clear(); issuePopup.replaceChildren();
+        issues = []; pageIssues = []; selected = null; statusCounts = null; projectCounts = null; countedStatuses.clear(); knownIssues = null; notesRequest++; privateNotes.clear(); sidebarPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); threadScrolls.clear(); issuePopup.replaceChildren();
         listLoading = false; listError = data.message || 'Feedback access changed. Refresh this page.';
         mentionData = null; closeMentionMenu();
         clearEnvironments(); clearSharing();
@@ -940,7 +942,7 @@
     issueRequest++; openingIssue = 0; closeDraft(); cancelPick(); identity.hidden = true; notice.hidden = true; open = value;
     if (value) prepareListReveal(); panel.hidden = !value; viewButton.setAttribute('aria-expanded', String(value));
     updateChrome(); positionDraft();
-    if (value) { render(); load(null, true); } else { panel.removeAttribute('data-continuing'); viewButton.focus(); }
+    if (value) { render(); load(null, true); if (syncReady) syncActivity(true); } else { panel.removeAttribute('data-continuing'); viewButton.focus(); }
   }
   function clearImageDrop() {
     clearTimeout(imageDropTimer);
@@ -991,7 +993,15 @@
     });
   });
   addEventListener('dragend', clearImageDrop); addEventListener('blur', clearImageDrop);
-  async function loadPagePins(statusFilter) {
+  let pagePinsRead = null, pagePinsKey = '', pagePinsAt = 0;
+  function loadPagePins(statusFilter) {
+    const key = JSON.stringify([statusFilter, search.trim(), localWriteVersion]);
+    if (pagePinsRead && key === pagePinsKey && Date.now() - pagePinsAt < 60000) return pagePinsRead;
+    pagePinsKey = key; pagePinsAt = Date.now();
+    const pending = readPagePins(statusFilter).catch(error => { if (pagePinsRead === pending) pagePinsRead = null; throw error; });
+    pagePinsRead = pending; return pending;
+  }
+  async function readPagePins(statusFilter) {
     const result = [];
     const params = new URLSearchParams({ path: pagePath, order: 'created_asc' });
     if (search.trim()) params.set('search', search.trim());
@@ -1263,17 +1273,18 @@
     paintReplyCounts();
   }
   function issueRow(issue) {
+    const visibility = sidebarPrivacy.get(issue.id) || issue.visibility;
     const active = selected?.id === issue.id;
     const rail = el('div', { class: 'row-rail' },
       button(String(issue.number), () => toggleSidebarIssue(issue.id), { class: 'row-number', 'aria-label': 'Open issue ' + issue.number, 'aria-description': labels[issue.status] }),
       replyCountControl(issue));
-    const row = el('div', { class: 'issue-row' + (active ? ' is-selected' : ''), 'data-issue': issue.id, 'data-status': issue.status, 'data-self': isCurrentAuthor(issue.author_id), 'aria-description': isCurrentAuthor(issue.author_id) ? 'Written by current reviewer' : null, onclick: event => { if (!event.target.closest('button, a, form, input, textarea, select, label')) toggleSidebarIssue(issue.id); } }, rail,
+    const row = el('div', { class: 'issue-row' + (active ? ' is-selected' : ''), 'data-issue': issue.id, 'data-status': issue.status, 'data-visibility': visibility === 'private' ? 'private' : 'shared', 'data-self': isCurrentAuthor(issue.author_id), 'aria-description': isCurrentAuthor(issue.author_id) ? 'Written by current reviewer' : null, onclick: event => { if (!event.target.closest('button, a, form, input, textarea, select, label')) toggleSidebarIssue(issue.id); } }, rail,
       el('div', { class: 'row-content' },
-        el('button', { type: 'button', class: 'issue-open', 'aria-current': active ? 'true' : null, onclick: () => toggleSidebarIssue(issue.id) }, el('span', { class: 'issue-body' }, issue.title || issue.body), grouping !== 'page' ? el('small', { class: 'page-reference' }, pageLabel(issue.path)) : null),
-        el('div', { class: 'row-footer' }, el('div', { class: 'row-meta' }, el('span', { class: 'row-author' }, authorAvatar(issue.author_id, issue.author), issue.author), issue.target?.text_change ? el('span',{class:'subtle'},'Text change') : null, issue.visibility === 'private' ? el('span', { class: 'private-label' }, 'Private') : null)), issueSummary(issue), statusControl(issue, 'row-status')));
+        el('button', { type: 'button', class: 'issue-open', 'aria-current': active ? 'true' : null, 'aria-description': visibility === 'private' ? 'Private issue. Only you can read this issue.' : null, onclick: () => toggleSidebarIssue(issue.id) }, el('span', { class: 'issue-body' }, issue.title || issue.body), grouping !== 'page' ? el('small', { class: 'page-reference' }, pageLabel(issue.path)) : null),
+        el('div', { class: 'row-footer' }, el('div', { class: 'row-meta' }, el('span', { class: 'row-author' }, authorAvatar(issue.author_id, issue.author), issue.author), issue.target?.text_change ? el('span',{class:'subtle'},'Text change') : null, visibility === 'private' ? el('span', { class: 'private-label' }, 'Private · Only you') : null)), issueSummary(issue), statusControl(issue, 'row-status')));
     if (hasIssueActions(issue) && !editDrafts.has(issue.id)) { const actions = noteActions('issue', issue, issue.id, true); actions.classList.add('row-issue-actions'); row.querySelector('.row-content').append(actions); row.classList.add('has-issue-actions'); }
     const editor = editDrafts.get(issue.id);
-    const management = el('div', { class: 'row-management' }, editor?.sidebar ? commentEditor(issue, editor) : null, confirmationView(issue.id, issue.id, true));
+    const management = el('div', { class: 'row-management' }, editor?.sidebar ? commentEditor(issue, editor) : null);
     if (management.hasChildNodes()) row.querySelector('.row-content').append(management);
     row.feedbackpressIssue = issue; return row;
   }
@@ -1375,7 +1386,7 @@
       if (/^[a-f0-9-]{36}$/i.test(issue.id) && location.hash !== '#feedbackpress='+issue.id) history.replaceState(history.state, '', location.pathname+location.search+'#feedbackpress='+issue.id);
       issues = issues.map(existing => existing.id === issue.id ? issue : existing);
       if (scroll) open = true;
-      panel.hidden = !open || innerWidth < 900; viewButton.setAttribute('aria-expanded', String(open)); renderSelection(); renderIssue(); loadNotes(issue.id);
+      panel.hidden = !open || innerWidth < 900; viewButton.setAttribute('aria-expanded', String(open)); renderSelection(); renderIssue(); loadNotes(issue.id); activity();
       if (scroll && issue.target.selector) locate(issue);
       positionDraft();
       if (issueWindowDocked) { dockHoldPoint = { x: -1, y: -1, entered: issuePopup.matches(':hover') }; issuePopup.setAttribute('data-dock-held', ''); }
@@ -1829,7 +1840,7 @@
     const title = comment.id === issueId && comment.title && !comment.title_generated && !comment.target?.text_change ? el('h3', { class: 'issue-title', 'data-inline-editable': Boolean(ownsComment(comment)), ondblclick: event => doubleClickComment(event, comment, 'title') }, comment.title) : null;
     const body = el('p', { class: 'comment', 'data-inline-editable': Boolean(ownsComment(comment)), ondblclick: event => doubleClickComment(event, comment, 'body') }, ...mentionText(comment));
     const content = !draft ? [title, body] : draft.field === 'title' ? [commentEditor(comment, draft), body] : draft.field === 'body' ? [title, commentEditor(comment, draft)] : [commentEditor(comment, draft)];
-    const copy = el('div', { class: 'comment-copy' }, comment.id !== selected?.id ? confirmationView(comment.id, selected.id) : null, ...content, byline);
+    const copy = el('div', { class: 'comment-copy' }, ...content, byline);
     return el('div', { class: 'thread-comment', 'data-comment': comment.id, 'data-self': isCurrentAuthor(comment.author_id), 'aria-description': isCurrentAuthor(comment.author_id) ? 'Written by current reviewer' : null, 'data-visibility': comment.visibility === 'private' || selected?.visibility === 'private' ? 'private' : 'shared' }, copy,
       files.length ? el('div', { class: 'comment-media' },
         screenshots.length ? el('div', { class: 'attachment-strip comment-screenshots', role: 'group', 'aria-label': 'Automatic screenshots' }, ...screenshots.map(attachmentThumbnail)) : null,
@@ -1850,7 +1861,6 @@
       privateReplyCounts.set(id, data.notes.length); paintReplyCounts();
       const allowed = new Map(data.notes.map(note => [note.id, note]));
       for (const [key, draft] of privateEditDrafts) if (draft.issue === id) { if (!allowed.has(key)) privateEditDrafts.delete(key); else if (draft.revision !== allowed.get(key).revision) draft.stale = true; }
-      for (const [key, pending] of noteConfirmations) if (pending.issueId === id && pending.kind === 'private note' && !allowed.has(key)) noteConfirmations.delete(key);
       // Refresh private content even while typing, without replacing the reply form.
       if (selected?.id === id && !issuePopup.hidden) {
         const focused = root.activeElement?.closest('[data-private-edit]');
@@ -1870,7 +1880,7 @@
       if (request !== notesRequest) return;
       privateNotes.delete(id); for (const [key,draft] of privateEditDrafts) if (draft.issue === id) privateEditDrafts.delete(key);
       privateReplyCounts.delete(id);
-      if (error.status === 403) { c.privateNotes = false; privateNotes.clear(); privateReplyCounts.clear(); }
+      if (error.status === 403) { c.privateNotes = false; privateNotes.clear(); sidebarPrivacy.clear(); privateReplyCounts.clear(); }
       paintReplyCounts();
       // Keep private drafts private after access loss; never turn them into shared replies.
       if (selected?.id === id) issuePopup.querySelectorAll('.private-note').forEach(node => node.remove());
@@ -1905,7 +1915,6 @@
     const action = (label, run, destructive = false, attrs = {}) => button(label, () => { menu.hidePopover(); run(); }, { class: 'note-action' + (destructive ? ' is-destructive' : ''), ...attrs });
     const editable = kind !== 'issue' || ownsComment(item);
     if (editable) menu.append(action('Edit', () => {
-      noteConfirmations.delete(item.id);
       if (privateNote) editPrivateNote(item, issueId);
       else editComment(item, issueId, sidebar);
     }));
@@ -1913,9 +1922,7 @@
     if (kind === 'issue' && item.target.selector && !item.target.text_change) menu.append(action('Make page note', () => withIdentity(() => saveIssueTarget(item, pageNoteTarget(), trigger))));
     if (editable && c.privateNotes) {
       if (selected?.visibility === 'private' && kind !== 'issue') menu.append(el('small', { class: 'note-action-hint' }, 'Make the issue public first to share a note.'));
-      else menu.append(action(isPrivate ? 'Make public' : 'Make private', () => {
-        noteConfirmations.set(item.id, { kind, item, issueId, sidebar, action: isPrivate ? 'public' : 'private' }); renderNoteSurfaces(issueId, sidebar); (sidebar ? panel : issuePopup).querySelector(`[data-confirm-note="${item.id}"] button`)?.focus({ preventScroll: true });
-      }));
+      else menu.append(action(isPrivate ? 'Make public' : 'Make private', () => runNoteAction({ kind, item, issueId, sidebar, action: isPrivate ? 'public' : 'private' }, trigger), false, sidebar && kind === 'issue' ? { 'data-tooltip-shortcut': 'P', 'aria-keyshortcuts': 'P' } : {}));
       menu.append(action('Delete', () => runNoteAction({ kind, item, issueId, sidebar, action: 'delete' }, trigger), true, kind === 'issue' ? { 'data-tooltip': 'Delete issue', 'data-tooltip-shortcut': /Mac|iPhone|iPad/.test(navigator.platform) ? '⌫ / ⌘⌫' : 'Backspace / Ctrl Backspace', 'aria-keyshortcuts': 'Backspace Meta+Backspace Control+Backspace' } : {}));
     }
     menu.addEventListener('beforetoggle', event => { if (event.newState === 'open') menu.style.visibility = 'hidden'; });
@@ -1942,12 +1949,20 @@
     const trigger = sidebar ? panel.querySelector(`[data-issue="${issue.id}"] .issue-open`) : issuePopup.querySelector('.popup-move');
     if (trigger) runNoteAction({ kind: 'issue', item: issue, issueId: issue.id, sidebar, action: 'delete', keyboard: true, session: uiSession }, trigger);
   }
+  function paintSidebarPrivacy(id, visibility) {
+    const row = panel.querySelector(`[data-issue="${id}"]`); if (!row) return;
+    row.dataset.visibility = visibility;
+    row.querySelector('.issue-open')?.setAttribute('aria-description', visibility === 'private' ? 'Private issue. Only you can read this issue.' : '');
+    row.querySelector('.private-label')?.remove();
+    if (visibility === 'private') row.querySelector('.row-meta')?.append(el('span', { class: 'private-label' }, 'Private · Only you'));
+  }
   function runNoteAction(pending, trigger) {
     const { kind, item, issueId, action, sidebar = false } = pending, id = item.id;
     const deletingIssue = kind === 'issue' && action === 'delete';
     if (noteActionsInFlight.has(id)) return;
     noteActionsInFlight.add(id);
-    if (action === 'delete') { noteConfirmations.delete(id); root.querySelectorAll(`[data-confirm-note="${id}"]`).forEach(node => node.remove()); }
+    const visibilityChange = kind === 'issue' && ['private', 'public'].includes(action);
+    if (visibilityChange) { sidebarPrivacy.set(id, action === 'private' ? 'private' : 'shared'); paintSidebarPrivacy(id, sidebarPrivacy.get(id)); }
     if (deletingIssue) deletingIssues.add(issueId);
     const adjacent = navigationIssues().filter(issue => grouping !== 'page' || !collapsedPages.has(issue.path));
     const index = adjacent.findIndex(issue => issue.id === issueId), nextTarget = adjacent[index + 1] || adjacent[index - 1];
@@ -1969,7 +1984,7 @@
           render(); drawPins(); scheduleCacheSave();
         } else applyIssue(result);
       }
-      noteConfirmations.delete(id); editDrafts.delete(id);
+      editDrafts.delete(id);
       if (sidebar) render();
       if (selected?.id === issueId && !issuePopup.hidden) renderIssue();
       message(action === 'public' ? 'Now public to project reviewers.' : action === 'private' ? 'Now private to your WordPress email.' : 'Deleted from review.');
@@ -1980,19 +1995,10 @@
         const focus = next ? panel.querySelector(`[data-issue="${next.id}"] .issue-open`) : panel.querySelector('[aria-label="Dismiss issues"]');
         focus?.focus({ preventScroll: true }); focus?.scrollIntoView({ block: 'nearest' });
       }
-    }).finally(() => {
+    }).then(saved => { sidebarPrivacy.delete(id); if (!saved && visibilityChange) paintSidebarPrivacy(id, item.visibility === 'private' ? 'private' : 'shared'); return saved; }).finally(() => {
       noteActionsInFlight.delete(id); if (deletingIssue) deletingIssues.delete(issueId);
       root.querySelectorAll(`[popovertarget^="fp-note-actions-${id}"]`).forEach(control => { control.disabled = busy; if (busy) control.setAttribute('data-fp-busy-disabled', ''); });
     });
-  }
-  function confirmationView(id, issueId, sidebar = false) {
-    const pending = noteConfirmations.get(id); if (!pending || pending.issueId !== issueId || (pending.sidebar === true) !== sidebar) return null;
-    const { kind, action } = pending, label = action === 'public' ? 'Make public' : 'Make private';
-    const explanation = action === 'public' ? 'All project reviewers will be able to read ' + (kind === 'issue' ? 'this issue and its shared replies and attachments.' : 'this note.') : 'Only your logged-in WordPress email will be able to read ' + (kind === 'issue' ? 'this issue, its replies and attachments.' : 'this reply and its attachments.');
-    return el('form', { class: 'note-confirm', 'data-confirm-note': id, 'aria-label': label, onsubmit: event => {
-      event.preventDefault();
-      runNoteAction(pending, event.currentTarget);
-    } }, el('h3', { class: 'note-confirm-title' }, label + '?'), el('p', {}, explanation), el('div', { class: 'actions' }, button('Cancel', () => { noteConfirmations.delete(id); renderNoteSurfaces(issueId, sidebar); const scope = sidebar ? panel.querySelector(`[data-issue="${issueId}"]`) : kind === 'issue' ? issuePopup.querySelector('.popup-header') : issuePopup.querySelector(kind === 'private note' ? `[data-note="${id}"]` : `[data-comment="${id}"]`); scope?.querySelector('.note-actions-trigger')?.focus({ preventScroll: true }); }, { class: 'fp-quiet' }), el('button', { type: 'submit', class: 'fp-primary' }, label)));
   }
   function privateNoteView(note) {
     const issueId = note.issue_id || selected.id;
@@ -2015,7 +2021,7 @@
       const field = issuePopup.querySelector(`[data-private-edit="${note.id}"] textarea`);
       if (field && privateEditDrafts.get(note.id) === draft) field.disabled = false;
     } }, draft.stale ? el('p', { class: 'warning' }, 'This note changed elsewhere. Your draft is kept. Cancel and reopen Edit to use the latest version.') : null, el('textarea', { rows: draft.inline ? 1 : 3, maxlength: 20000, required: true, disabled: !!draft.saving, 'aria-label': 'Edit private note', 'aria-keyshortcuts': 'Meta+Enter Control+Enter', oninput: event => draft.body = event.target.value }, draft.body), draft.inline ? null : el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'fp-primary', disabled: !!draft.stale }, 'Save'), button('Cancel', () => { privateEditDrafts.delete(note.id); renderIssue(); }, { class: 'fp-quiet', 'data-cancel-edit': true, 'aria-keyshortcuts': 'Escape' }))) : el('p', { class: 'comment', 'data-inline-editable': c.privateNotes, ondblclick: event => { if (event.target.closest('a,button,input,textarea,select,[contenteditable]')) return; event.preventDefault(); event.stopPropagation(); editPrivateNote(note, issueId, true); } }, ...linkedText(note.body));
-    return el('div', { class: 'thread-comment private-note', 'data-note': note.id, 'data-self': self, 'aria-description': self ? 'Written by current reviewer' : null, 'data-visibility': 'private' }, el('div', { class: 'comment-copy' }, confirmationView(note.id, issueId), editor, byline));
+    return el('div', { class: 'thread-comment private-note', 'data-note': note.id, 'data-self': self, 'aria-description': self ? 'Written by current reviewer' : null, 'data-visibility': 'private' }, el('div', { class: 'comment-copy' }, editor, byline));
   }
   function renderIssue() {
     deferredIssueRender = false;
@@ -2031,7 +2037,6 @@
       button(icon('next'), () => stepIssue(1), { class: 'fp-icon-button', 'aria-label': 'Next issue', title: 'Next issue', 'data-tooltip-shortcut': 'N / ↓', 'aria-keyshortcuts': 'N ArrowDown', disabled: index >= items.length - 1 && listPage * 50 >= total }),
       button(icon('dock'), toggleIssueWindowDock, { class: 'fp-icon-button popup-dock', 'aria-label': issueWindowDocked ? 'Undock issue window' : 'Dock issue window', 'aria-pressed': String(issueWindowDocked), disabled: innerWidth < 900 }),
       issueActions, button(icon('close'), () => { if (!busy) { closeIssue(); (panel.hidden ? viewButton : panel.querySelector('[aria-label="Dismiss issues"]')).focus(); } }, { class: 'fp-icon-button', 'aria-label': 'Dismiss issue', 'aria-keyshortcuts': 'Escape' }))));
-    const issueConfirmation = confirmationView(issue.id, issue.id); if (issueConfirmation) issuePopup.append(issueConfirmation);
     const replies = issue.activity.filter(event => event.kind === 'reply');
     const filesFor = id => issue.files.filter(file => (file.comment_id || issue.id) === id);
     const thread = el('div', { class: 'issue-thread', 'aria-label': 'Conversation' }, textChangeView(issue), commentView(issue, filesFor(issue.id)));
@@ -2591,7 +2596,8 @@
     root.activeElement?.closest('.popup-move, .popup-resize')?.removeAttribute('data-pointer-focus');
     if ((event.key === 'Escape' || event.key === 'Esc') && root.querySelector('.note-actions:popover-open')) { event.preventDefault(); event.stopPropagation(); const menu = root.querySelector('.note-actions:popover-open'); menu.hidePopover(); root.querySelector(`[popovertarget="${menu.id}"]`)?.focus(); return; }
     const actionsMenu = root.querySelector('.note-actions:popover-open');
-    if (actionsMenu && !(event.key === 'Backspace' && actionsMenu.getAttribute('aria-label') === 'Actions for issue')) return;
+    const sidebarPrivacyKey = event.key.toLowerCase() === 'p' && actionsMenu?.closest('.issue-row');
+    if (actionsMenu && !sidebarPrivacyKey && !(event.key === 'Backspace' && actionsMenu.getAttribute('aria-label') === 'Actions for issue')) return;
     if ((event.key === 'Escape' || event.key === 'Esc') && !lightbox.open && !issueWindowDrag) {
       const inline = selected && !issuePopup.hidden ? issuePopup.querySelector('[data-inline-editor]') : null;
       if (inline) { event.preventDefault(); event.stopPropagation(); cancelInlineEdit(inline); return; }
@@ -2603,8 +2609,6 @@
       if (issueWindowDrag) { consume(); finishIssueWindowDrag(true); return; }
       const editForm = event.composedPath().find(node => node instanceof Element)?.closest('[data-edit-comment], [data-private-edit]');
       if (editForm) { consume(); editForm.querySelector('[data-cancel-edit]')?.click(); return; }
-      const confirmation = event.composedPath().find(node => node instanceof Element)?.closest('[data-confirm-note]');
-      if (confirmation) { consume(); if (!deletingIssues.has(confirmation.dataset.confirmNote)) confirmation.querySelector('button[type=button]')?.click(); return; }
       if (pinDrag && !pinDrag.ending) { consume(); cancelPinDrag(); return; }
       if (lightbox.open) { consume(); closeLightbox(); }
       else if (shareSuggestions.matches(':popover-open')) { consume(); closeShareSuggestions(); }
@@ -2648,6 +2652,13 @@
     if (key === 'v') { consume(); viewButton.click(); return; }
     if (picking && !textPicking && event.key.toLowerCase() === 'p') { consume(); newDraft(pageNoteTarget()); return; }
     if (draft || picking || pinDrag || !identity.hidden) return;
+    if (key === 'p' && !panel.hidden) {
+      const row = panel.querySelector('.issue-row:hover') || sidebarPrivacyKey, issue = row?.feedbackpressIssue;
+      if (row) {
+        if (!issue || issue.pending || !c.privateNotes || !ownsComment(issue) || editDrafts.has(issue.id) || noteActionsInFlight.has(issue.id)) return;
+        consume(); actionsMenu?.hidePopover(); runNoteAction({ kind: 'issue', item: issue, issueId: issue.id, sidebar: true, action: issue.visibility === 'private' ? 'public' : 'private' }, row.querySelector('.note-actions-trigger')); return;
+      }
+    }
     if ((key === 'n' || key === 'p') && selected && !issuePopup.hidden) {
       consume(); targetIssueShortcuts(selected.id); stepIssue(key === 'n' ? 1 : -1); return;
     }
@@ -3285,6 +3296,7 @@
   async function executeJob(job, capturePromise = null) {
     // running is kept outside the persisted descriptor so navigation can resume interrupted work.
     const running = executingJobs.has(job.id); if (running) return; executingJobs.add(job.id); delete job.dismissed; renderJobs();
+    let refreshIssue = job.phase !== 'text';
     try {
       await storeJob(job);
       if (job.phase === 'text') {
@@ -3329,6 +3341,7 @@
       for (;;) {
         while (job.files.length) {
           renderJobs(); const item = job.files[0];
+          refreshIssue = true;
           await upload(job.issueId, item.file, item.screenshot, job.commentId, item.key);
           job.files.shift(); await storeJob(job);
         }
@@ -3336,7 +3349,7 @@
         if (!job.files.length) break;
       }
       job.phase = 'done'; renderJobs();
-      if (job.kind !== 'status') api('issues/' + job.issueId).then(response => response.json()).then(updated => applyIssue(updated, false, job.kind === 'reply' ? { from: job.commentId, to: job.commentId } : null)).catch(() => {});
+      if (refreshIssue && job.kind !== 'status') api('issues/' + job.issueId).then(response => response.json()).then(updated => applyIssue(updated, false, job.kind === 'reply' ? { from: job.commentId, to: job.commentId } : null)).catch(() => {});
       setTimeout(() => { if (job.phase === 'done') { sharedJobs.delete(job.id); renderJobs(); } }, 6000);
     } catch (error) {
       if (pageLeaving) return;
@@ -3396,15 +3409,17 @@
   if (id) withReadAccess(() => showIssue(id));
   else if (resumeOpen || new URLSearchParams(location.search).get('feedbackpress') === 'open') withReadAccess(() => toggle(true));
   if (name && !c.userName) remember(name);
-  let syncTimer = null, syncBusy = false, syncAttempt = 0, syncCursor = c.cursor || 0;
+
+  function reviewOpen() { return !panel.hidden || !issuePopup.hidden; }
   function activity() {
-    if (!c.activitySync) return;
+    if (!syncReady || !c.activitySync || !reviewOpen()) return;
     if (!syncTimer && !syncBusy) syncActivity();
   }
-  async function syncActivity() {
+  async function syncActivity(refresh = false) {
+    if (refresh && Date.now() - syncAttempt < 5000) refresh = false;
     clearTimeout(syncTimer); syncTimer = null;
-    if (syncBusy || document.hidden || pageLeaving || !c.activitySync) return;
-    const wait = Math.max(30000 - (Date.now() - syncAttempt), syncRetryAt - Date.now());
+    if (syncBusy || document.hidden || pageLeaving || !c.activitySync || (!refresh && !reviewOpen())) return;
+    const wait = Math.max(refresh ? 0 : 60000 - (Date.now() - syncAttempt), syncRetryAt - Date.now());
     if (wait > 0) { syncTimer = setTimeout(syncActivity, wait + 50); return; }
     syncBusy = true; syncAttempt = Date.now(); const writeVersion = localWriteVersion;
     try {
@@ -3418,7 +3433,7 @@
         const byId = new Map(data.issues.map(issue => [issue.id, issue]));
         if (lightbox.dataset.issue && !byId.get(lightbox.dataset.issue)?.files.some(file => file.id === previewFileId && file.available)) clearAttachments(true);
         for (const id of issueCache.keys()) if (!byId.has(id)) issueCache.delete(id);
-        if (selected && !byId.has(selected.id) && !selected.pending) { cancelLocate(); privateNotes.delete(selected.id); privateEditDrafts.clear(); noteConfirmations.clear(); selected = null; issuePopup.replaceChildren(); issuePopup.hidden = true; clearAttachments(true); }
+        if (selected && !byId.has(selected.id) && !selected.pending) { cancelLocate(); privateNotes.delete(selected.id); privateEditDrafts.clear(); selected = null; issuePopup.replaceChildren(); issuePopup.hidden = true; clearAttachments(true); }
         const matches = matchesView;
         const visible = new Set(issues.map(issue => issue.id));
         // Keep each visible row in place, including status changes received from another site.
@@ -3431,6 +3446,7 @@
         for (const item of data.issues) { const current = optimisticIssue(item), matches = matchesListSearch(current); countedStatuses.set(item.id, { status: current.status, matches }); if (matches) statusCounts[current.status]++; projectCounts[current.status === 'done' ? 'closed' : 'open']++; if (current.visibility === 'private') projectCounts.contains_private = true; }
         paintStatusCounts();
         keepListOrder = listLoaded;
+        pagePinsRead = null;
         pageIssues = data.issues.filter(issue => issue.path === pagePath && matches(issue)).map(optimisticIssue);
         for (const job of sharedJobs.values()) showPendingCreate(job);
         const actionMenu = root.querySelector('.note-actions:popover-open');
@@ -3446,7 +3462,7 @@
     } catch (_) { /* Background connection details remain in the bounded server-side sync log. */ }
     finally {
       syncBusy = false;
-      if (!document.hidden && !pageLeaving && c.activitySync) syncTimer = setTimeout(syncActivity, Math.max(30050, syncRetryAt - Date.now() + 50));
+      if (!document.hidden && !pageLeaving && c.activitySync && reviewOpen()) syncTimer = setTimeout(syncActivity, Math.max(60050, syncRetryAt - Date.now() + 50));
     }
   }
   root.addEventListener('focusout', () => { setTimeout(() => {
@@ -3457,6 +3473,7 @@
   window.addEventListener('keydown', event => { if (['c', 'v', 't'].includes(event.key.toLowerCase()) && !event.composedPath().some(node => node instanceof Element && (node.matches('input, textarea, select') || node.isContentEditable))) activity(); });
   document.addEventListener('visibilitychange', () => { clearTimeout(syncTimer); syncTimer = null; if (!document.hidden) activity(); });
   resumeJobs().catch(() => message('Queued browser work could not be restored. Keep this page open and retry.'));
-  if (c.activitySync) syncActivity(); else { refreshReviewAccess(); loadReplyCounts(); }
+  syncReady = true;
+  if (c.activitySync) syncActivity(true); else { refreshReviewAccess(); loadReplyCounts(); }
   if (!requestNumber) load();
 })();
