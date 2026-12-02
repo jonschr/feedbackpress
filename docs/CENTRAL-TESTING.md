@@ -44,7 +44,7 @@ Cross-page review now restores a recent shared list/selection and list/thread sc
 
 Five-status controls: 1 To do / 2 Information needed / 3 Doing / 4 Review / 5 Done. New/default views include To do, Information needed and Review. The filter menu shows counts across the matching shared project/search results, including unchecked statuses and later pages. Counts update after local status edits without changing list order. Run tests/statuses.cjs for defaults, counts, shortcuts, search and narrow layout.
 
-While a floating issue conversation is open, N opens the next issue and P the previous issue, following the same list/order/pagination/page rules as Up/Down. These keys ignore fields/editors, modifiers, repeats, composition, filter menus and media dialogs. P still chooses whole-page feedback while placing a new pin. Previous/next tooltips and aria-keyshortcuts expose both letter and arrow bindings.
+While reviewing feedback, Right/Down open the next issue and Left/Up open the previous issue, following the current list/order/pagination/page rules. P toggles privacy on an owned hovered sidebar issue or, otherwise, the currently open issue. N no longer navigates. These keys ignore fields/editors, modifiers, repeats, composition, filter menus and media dialogs. P still chooses whole-page feedback during ordinary placement. Navigation tooltips and aria-keyshortcuts expose the arrow bindings.
 
 ## 0.3.0 performance acceptance
 

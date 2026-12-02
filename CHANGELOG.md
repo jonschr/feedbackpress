@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.6 — December 2, 2026
+
+- Use Right/Down for the next note and Left/Up for the previous note, including pagination and navigation between pages. N/P no longer navigate notes.
+- Press P to toggle privacy on your hovered sidebar item or, otherwise, the open note. Update both indicators immediately and restore the previous state if saving fails.
+- Preserve private thread styling and independently private replies during visibility changes, without storing unconfirmed private publication in the browser cache.
+- Keep navigation and privacy shortcuts inactive while typing in inputs, search fields, textareas and editable content. Preserve modifier, repeat, composition and ownership guards.
+- Update shortcut tooltips, accessible key bindings and usage documentation. P still creates a page note during ordinary placement.
+
 ## 0.5.5 — December 2, 2026
 
 - Refresh feedback on page load/opening and poll once per minute only while a sidebar or conversation is visible.

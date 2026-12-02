@@ -128,7 +128,7 @@
   const privateNotes = new Map(), privateEditDrafts = new Map();
   const privateReplyCounts = new Map();
   let replyCountRequest = 0;
-  const deletingIssues = new Set(), noteActionsInFlight = new Set(), sidebarPrivacy = new Map();
+  const deletingIssues = new Set(), noteActionsInFlight = new Set(), pendingPrivacy = new Map();
   let notesRequest = 0;
   const privateReply = new Set();
   const attachmentCache = new Map();
@@ -697,7 +697,7 @@
     if (!target || target.disabled) return;
     const label = target.dataset.tooltip || target.getAttribute('aria-label') || target.textContent.trim();
     if (!label) return;
-    const shortcut = target.dataset.tooltipShortcut || (target.type === 'submit' ? submitShortcut : (target.getAttribute('aria-keyshortcuts') || '').split(/\s+/).filter(Boolean).map(binding => binding.split('+').map(key => ({ Meta: '⌘', Control: 'Ctrl', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓' }[key] || key)).join(' ')).join(' / '));
+    const shortcut = target.dataset.tooltipShortcut || (target.type === 'submit' ? submitShortcut : (target.getAttribute('aria-keyshortcuts') || '').split(/\s+/).filter(Boolean).map(binding => binding.split('+').map(key => ({ Meta: '⌘', Control: 'Ctrl', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[key] || key)).join(' ')).join(' / '));
     hideTooltip(); tooltipTarget = target;
     (target.closest('dialog') || root).append(tooltip);
     const row = el('div', { class: 'tooltip-line' }, el('span', {}, label));
@@ -826,7 +826,7 @@
     }
     const currentActor = response.headers.get('X-FeedbackPress-Actor-Id');
     if (c.privateNotes && currentActor !== null && currentActor !== (c.authorId || '')) {
-      c.privateNotes = false; ownRevisions.clear(); privateIssueIds.clear(); pendingRequests.clear(); try { sessionStorage.removeItem(revisionsKey); } catch (_) {} for (const [id,job] of sharedJobs) if (job.private) sharedJobs.delete(id); renderJobs(); privateNotes.clear(); sidebarPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); replyDrafts.clear(); replyFiles.clear();
+      c.privateNotes = false; ownRevisions.clear(); privateIssueIds.clear(); pendingRequests.clear(); try { sessionStorage.removeItem(revisionsKey); } catch (_) {} for (const [id,job] of sharedJobs) if (job.private) sharedJobs.delete(id); renderJobs(); privateNotes.clear(); pendingPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); replyDrafts.clear(); replyFiles.clear();
       projectCounts = null; statusCounts = null; countedStatuses.clear(); issueCache.clear(); issues = []; pageIssues = []; selected = null; collapsedPages.clear(); sharedPagePaths.clear(); cacheDenied = true; notesRequest++;
       clearAttachments(true); clearEnvironments(); clearSharing(); dismissInterface(); issuePopup.replaceChildren();
       try { sessionStorage.removeItem(cacheKey); } catch (_) {}
@@ -844,7 +844,7 @@
         cancelLocate(); issueCache.clear(); collapsedPages.clear(); sharedPagePaths.clear(); clearAttachments(true); cacheDenied = true;
         if (cacheSaveTimer !== null) clearTimeout(cacheSaveTimer); cacheSaveTimer = null;
         try { sessionStorage.removeItem(cacheKey); } catch (_) {}
-        issues = []; pageIssues = []; selected = null; statusCounts = null; projectCounts = null; countedStatuses.clear(); knownIssues = null; notesRequest++; privateNotes.clear(); sidebarPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); threadScrolls.clear(); issuePopup.replaceChildren();
+        issues = []; pageIssues = []; selected = null; statusCounts = null; projectCounts = null; countedStatuses.clear(); knownIssues = null; notesRequest++; privateNotes.clear(); pendingPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); threadScrolls.clear(); issuePopup.replaceChildren();
         listLoading = false; listError = data.message || 'Feedback access changed. Refresh this page.';
         mentionData = null; closeMentionMenu();
         clearEnvironments(); clearSharing();
@@ -1273,7 +1273,7 @@
     paintReplyCounts();
   }
   function issueRow(issue) {
-    const visibility = sidebarPrivacy.get(issue.id) || issue.visibility;
+    const visibility = pendingPrivacy.get(issue.id) || issue.visibility;
     const active = selected?.id === issue.id;
     const rail = el('div', { class: 'row-rail' },
       button(String(issue.number), () => toggleSidebarIssue(issue.id), { class: 'row-number', 'aria-label': 'Open issue ' + issue.number, 'aria-description': labels[issue.status] }),
@@ -1823,12 +1823,14 @@
   }
   function commentView(comment, files) {
     const issueId = selected?.id;
+    const visibility = comment.id === issueId ? pendingPrivacy.get(issueId) || comment.visibility : comment.visibility;
+    const issueVisibility = pendingPrivacy.get(issueId) || selected?.visibility;
     const author = !comment.pending && !comment.pending_edit ? button(comment.author || 'Unknown author', () => withIdentity(() => ensureActor().then(() => { if (selected?.id === issueId) editAuthor(author, selected, comment); }).catch(error => message(error.message))), { class: 'comment-author author-edit', 'aria-label': 'Change author: ' + comment.author, title: 'Change author' }) : el('strong', { class: 'comment-author' }, comment.author || 'Unknown author');
     const byline = el('div', { class: 'comment-byline' }, authorAvatar(comment.author_id, comment.author), author);
     const time = commentTime(comment.created_at); if (time) byline.append(time);
     if (comment.pending || comment.pending_edit) byline.append(el('span', { class: 'comment-date' }, 'Saving…'));
     const own = comment.id !== selected?.id && ownsComment(comment);
-    if (comment.visibility === 'private') byline.append(el('span', { class: 'private-label' }, 'Private'));
+    if (visibility === 'private') byline.append(el('span', { class: 'private-label' }, 'Private'));
     if (own && !editDrafts.has(comment.id)) byline.append(noteActions('reply', comment, selected.id));
     if (comment.id === issueId && comment.status === 'done' && comment.completed_at) {
       const closed = commentTime(comment.completed_at);
@@ -1841,7 +1843,7 @@
     const body = el('p', { class: 'comment', 'data-inline-editable': Boolean(ownsComment(comment)), ondblclick: event => doubleClickComment(event, comment, 'body') }, ...mentionText(comment));
     const content = !draft ? [title, body] : draft.field === 'title' ? [commentEditor(comment, draft), body] : draft.field === 'body' ? [title, commentEditor(comment, draft)] : [commentEditor(comment, draft)];
     const copy = el('div', { class: 'comment-copy' }, ...content, byline);
-    return el('div', { class: 'thread-comment', 'data-comment': comment.id, 'data-self': isCurrentAuthor(comment.author_id), 'aria-description': isCurrentAuthor(comment.author_id) ? 'Written by current reviewer' : null, 'data-visibility': comment.visibility === 'private' || selected?.visibility === 'private' ? 'private' : 'shared' }, copy,
+    return el('div', { class: 'thread-comment', 'data-comment': comment.id, 'data-self': isCurrentAuthor(comment.author_id), 'aria-description': isCurrentAuthor(comment.author_id) ? 'Written by current reviewer' : null, 'data-visibility': visibility === 'private' || issueVisibility === 'private' ? 'private' : 'shared' }, copy,
       files.length ? el('div', { class: 'comment-media' },
         screenshots.length ? el('div', { class: 'attachment-strip comment-screenshots', role: 'group', 'aria-label': 'Automatic screenshots' }, ...screenshots.map(attachmentThumbnail)) : null,
         uploads.length ? el('div', { class: 'attachment-strip comment-uploads', role: 'group', 'aria-label': 'Comment attachments' }, ...uploads.map(attachmentThumbnail)) : null) : null);
@@ -1880,7 +1882,7 @@
       if (request !== notesRequest) return;
       privateNotes.delete(id); for (const [key,draft] of privateEditDrafts) if (draft.issue === id) privateEditDrafts.delete(key);
       privateReplyCounts.delete(id);
-      if (error.status === 403) { c.privateNotes = false; privateNotes.clear(); sidebarPrivacy.clear(); privateReplyCounts.clear(); }
+      if (error.status === 403) { c.privateNotes = false; privateNotes.clear(); pendingPrivacy.clear(); privateReplyCounts.clear(); }
       paintReplyCounts();
       // Keep private drafts private after access loss; never turn them into shared replies.
       if (selected?.id === id) issuePopup.querySelectorAll('.private-note').forEach(node => node.remove());
@@ -1922,7 +1924,7 @@
     if (kind === 'issue' && item.target.selector && !item.target.text_change) menu.append(action('Make page note', () => withIdentity(() => saveIssueTarget(item, pageNoteTarget(), trigger))));
     if (editable && c.privateNotes) {
       if (selected?.visibility === 'private' && kind !== 'issue') menu.append(el('small', { class: 'note-action-hint' }, 'Make the issue public first to share a note.'));
-      else menu.append(action(isPrivate ? 'Make public' : 'Make private', () => runNoteAction({ kind, item, issueId, sidebar, action: isPrivate ? 'public' : 'private' }, trigger), false, sidebar && kind === 'issue' ? { 'data-tooltip-shortcut': 'P', 'aria-keyshortcuts': 'P' } : {}));
+      else menu.append(action(isPrivate ? 'Make public' : 'Make private', () => runNoteAction({ kind, item, issueId, sidebar, action: isPrivate ? 'public' : 'private' }, trigger), false, kind === 'issue' ? { 'data-tooltip-shortcut': 'P', 'aria-keyshortcuts': 'P' } : {}));
       menu.append(action('Delete', () => runNoteAction({ kind, item, issueId, sidebar, action: 'delete' }, trigger), true, kind === 'issue' ? { 'data-tooltip': 'Delete issue', 'data-tooltip-shortcut': /Mac|iPhone|iPad/.test(navigator.platform) ? '⌫ / ⌘⌫' : 'Backspace / Ctrl Backspace', 'aria-keyshortcuts': 'Backspace Meta+Backspace Control+Backspace' } : {}));
     }
     menu.addEventListener('beforetoggle', event => { if (event.newState === 'open') menu.style.visibility = 'hidden'; });
@@ -1949,12 +1951,23 @@
     const trigger = sidebar ? panel.querySelector(`[data-issue="${issue.id}"] .issue-open`) : issuePopup.querySelector('.popup-move');
     if (trigger) runNoteAction({ kind: 'issue', item: issue, issueId: issue.id, sidebar, action: 'delete', keyboard: true, session: uiSession }, trigger);
   }
-  function paintSidebarPrivacy(id, visibility) {
-    const row = panel.querySelector(`[data-issue="${id}"]`); if (!row) return;
-    row.dataset.visibility = visibility;
-    row.querySelector('.issue-open')?.setAttribute('aria-description', visibility === 'private' ? 'Private issue. Only you can read this issue.' : '');
-    row.querySelector('.private-label')?.remove();
-    if (visibility === 'private') row.querySelector('.row-meta')?.append(el('span', { class: 'private-label' }, 'Private · Only you'));
+  function paintIssuePrivacy(id, visibility) {
+    const row = panel.querySelector(`[data-issue="${id}"]`);
+    if (row) {
+      row.dataset.visibility = visibility;
+      row.querySelector('.issue-open')?.setAttribute('aria-description', visibility === 'private' ? 'Private issue. Only you can read this issue.' : '');
+      row.querySelector('.private-label')?.remove();
+      if (visibility === 'private') row.querySelector('.row-meta')?.append(el('span', { class: 'private-label' }, 'Private · Only you'));
+    }
+    if (selected?.id !== id || issuePopup.hidden) return;
+    issuePopup.dataset.visibility = visibility;
+    for (const comment of issuePopup.querySelectorAll('[data-comment]')) {
+      const ownVisibility = comment.dataset.comment === id ? visibility : selected.activity.find(event => event.id === comment.dataset.comment)?.payload.visibility;
+      comment.dataset.visibility = visibility === 'private' || ownVisibility === 'private' ? 'private' : 'shared';
+    }
+    const byline = issuePopup.querySelector(`[data-comment="${id}"] .comment-byline`);
+    byline?.querySelector('.private-label')?.remove();
+    if (visibility === 'private') byline?.append(el('span', { class: 'private-label' }, 'Private'));
   }
   function runNoteAction(pending, trigger) {
     const { kind, item, issueId, action, sidebar = false } = pending, id = item.id;
@@ -1962,7 +1975,7 @@
     if (noteActionsInFlight.has(id)) return;
     noteActionsInFlight.add(id);
     const visibilityChange = kind === 'issue' && ['private', 'public'].includes(action);
-    if (visibilityChange) { sidebarPrivacy.set(id, action === 'private' ? 'private' : 'shared'); paintSidebarPrivacy(id, sidebarPrivacy.get(id)); }
+    if (visibilityChange) { pendingPrivacy.set(id, action === 'private' ? 'private' : 'shared'); paintIssuePrivacy(id, pendingPrivacy.get(id)); }
     if (deletingIssue) deletingIssues.add(issueId);
     const adjacent = navigationIssues().filter(issue => grouping !== 'page' || !collapsedPages.has(issue.path));
     const index = adjacent.findIndex(issue => issue.id === issueId), nextTarget = adjacent[index + 1] || adjacent[index - 1];
@@ -1995,7 +2008,7 @@
         const focus = next ? panel.querySelector(`[data-issue="${next.id}"] .issue-open`) : panel.querySelector('[aria-label="Dismiss issues"]');
         focus?.focus({ preventScroll: true }); focus?.scrollIntoView({ block: 'nearest' });
       }
-    }).then(saved => { sidebarPrivacy.delete(id); if (!saved && visibilityChange) paintSidebarPrivacy(id, item.visibility === 'private' ? 'private' : 'shared'); return saved; }).finally(() => {
+    }).then(saved => { pendingPrivacy.delete(id); if (!saved && visibilityChange) paintIssuePrivacy(id, item.visibility === 'private' ? 'private' : 'shared'); return saved; }).finally(() => {
       noteActionsInFlight.delete(id); if (deletingIssue) deletingIssues.delete(issueId);
       root.querySelectorAll(`[popovertarget^="fp-note-actions-${id}"]`).forEach(control => { control.disabled = busy; if (busy) control.setAttribute('data-fp-busy-disabled', ''); });
     });
@@ -2026,15 +2039,15 @@
   function renderIssue() {
     deferredIssueRender = false;
     closeMentionMenu();
-    const issue = selected; const threadScroll = stylesReady && previewIssueId === issue.id ? issuePopup.querySelector('.issue-thread')?.scrollTop || 0 : threadScrolls.get(issue.id) || 0; issuePopup.dataset.status = issue.status;
+    const issue = selected; const threadScroll = stylesReady && previewIssueId === issue.id ? issuePopup.querySelector('.issue-thread')?.scrollTop || 0 : threadScrolls.get(issue.id) || 0; issuePopup.dataset.status = issue.status; issuePopup.dataset.visibility = pendingPrivacy.get(issue.id) || issue.visibility || 'shared';
     threadScrolls.set(issue.id, threadScroll);
     if (previewIssueId !== issue.id) { clearAttachments(); previewIssueId = issue.id; }
     const items = navigationIssues();
     const index = items.findIndex(item => item.id === issue.id);
     const issueActions = hasIssueActions(issue) && !editDrafts.has(issue.id) ? noteActions('issue', issue, issue.id) : null;
     issuePopup.replaceChildren(el('header', { class: 'popup-header' }, statusControl(issue, 'popup-status'), button('Issue ' + issue.number, () => {}, { class: 'issue-reference popup-move', 'aria-label': 'Move issue window', 'aria-keyshortcuts': 'ArrowUp ArrowDown ArrowLeft ArrowRight Home', onblur: event => event.currentTarget.removeAttribute('data-pointer-focus') }), el('div', { class: 'popup-navigation' },
-      button(icon('previous'), () => stepIssue(-1), { class: 'fp-icon-button', 'aria-label': 'Previous issue', title: 'Previous issue', 'data-tooltip-shortcut': 'P / ↑', 'aria-keyshortcuts': 'P ArrowUp', disabled: index <= 0 && listPage <= 1 }),
-      button(icon('next'), () => stepIssue(1), { class: 'fp-icon-button', 'aria-label': 'Next issue', title: 'Next issue', 'data-tooltip-shortcut': 'N / ↓', 'aria-keyshortcuts': 'N ArrowDown', disabled: index >= items.length - 1 && listPage * 50 >= total }),
+      button(icon('previous'), () => stepIssue(-1), { class: 'fp-icon-button', 'aria-label': 'Previous issue', title: 'Previous issue', 'data-tooltip-shortcut': '← / ↑', 'aria-keyshortcuts': 'ArrowLeft ArrowUp', disabled: index <= 0 && listPage <= 1 }),
+      button(icon('next'), () => stepIssue(1), { class: 'fp-icon-button', 'aria-label': 'Next issue', title: 'Next issue', 'data-tooltip-shortcut': '→ / ↓', 'aria-keyshortcuts': 'ArrowRight ArrowDown', disabled: index >= items.length - 1 && listPage * 50 >= total }),
       button(icon('dock'), toggleIssueWindowDock, { class: 'fp-icon-button popup-dock', 'aria-label': issueWindowDocked ? 'Undock issue window' : 'Dock issue window', 'aria-pressed': String(issueWindowDocked), disabled: innerWidth < 900 }),
       issueActions, button(icon('close'), () => { if (!busy) { closeIssue(); (panel.hidden ? viewButton : panel.querySelector('[aria-label="Dismiss issues"]')).focus(); } }, { class: 'fp-icon-button', 'aria-label': 'Dismiss issue', 'aria-keyshortcuts': 'Escape' }))));
     const replies = issue.activity.filter(event => event.kind === 'reply');
@@ -2596,8 +2609,9 @@
     root.activeElement?.closest('.popup-move, .popup-resize')?.removeAttribute('data-pointer-focus');
     if ((event.key === 'Escape' || event.key === 'Esc') && root.querySelector('.note-actions:popover-open')) { event.preventDefault(); event.stopPropagation(); const menu = root.querySelector('.note-actions:popover-open'); menu.hidePopover(); root.querySelector(`[popovertarget="${menu.id}"]`)?.focus(); return; }
     const actionsMenu = root.querySelector('.note-actions:popover-open');
-    const sidebarPrivacyKey = event.key.toLowerCase() === 'p' && actionsMenu?.closest('.issue-row');
-    if (actionsMenu && !sidebarPrivacyKey && !(event.key === 'Backspace' && actionsMenu.getAttribute('aria-label') === 'Actions for issue')) return;
+    const privacyMenuKey = event.key.toLowerCase() === 'p' && actionsMenu?.getAttribute('aria-label') === 'Actions for issue';
+    const sidebarPrivacyKey = privacyMenuKey && actionsMenu.closest('.issue-row');
+    if (actionsMenu && !privacyMenuKey && !(event.key === 'Backspace' && actionsMenu.getAttribute('aria-label') === 'Actions for issue')) return;
     if ((event.key === 'Escape' || event.key === 'Esc') && !lightbox.open && !issueWindowDrag) {
       const inline = selected && !issuePopup.hidden ? issuePopup.querySelector('[data-inline-editor]') : null;
       if (inline) { event.preventDefault(); event.stopPropagation(); cancelInlineEdit(inline); return; }
@@ -2652,19 +2666,17 @@
     if (key === 'v') { consume(); viewButton.click(); return; }
     if (picking && !textPicking && event.key.toLowerCase() === 'p') { consume(); newDraft(pageNoteTarget()); return; }
     if (draft || picking || pinDrag || !identity.hidden) return;
-    if (key === 'p' && !panel.hidden) {
-      const row = panel.querySelector('.issue-row:hover') || sidebarPrivacyKey, issue = row?.feedbackpressIssue;
-      if (row) {
-        if (!issue || issue.pending || !c.privateNotes || !ownsComment(issue) || editDrafts.has(issue.id) || noteActionsInFlight.has(issue.id)) return;
-        consume(); actionsMenu?.hidePopover(); runNoteAction({ kind: 'issue', item: issue, issueId: issue.id, sidebar: true, action: issue.visibility === 'private' ? 'public' : 'private' }, row.querySelector('.note-actions-trigger')); return;
-      }
+    if (key === 'p') {
+      const row = !panel.hidden && (panel.querySelector('.issue-row:hover') || sidebarPrivacyKey);
+      const issue = row ? row.feedbackpressIssue : !issuePopup.hidden ? selected : null;
+      if (!issue || issue.pending || !c.privateNotes || !ownsComment(issue) || editDrafts.has(issue.id) || noteActionsInFlight.has(issue.id)) return;
+      const trigger = row ? row.querySelector('.note-actions-trigger') : issuePopup.querySelector('.popup-header .note-actions-trigger');
+      if (!trigger) return;
+      consume(); actionsMenu?.hidePopover(); runNoteAction({ kind: 'issue', item: issue, issueId: issue.id, sidebar: Boolean(row), action: issue.visibility === 'private' ? 'public' : 'private' }, trigger); return;
     }
-    if ((key === 'n' || key === 'p') && selected && !issuePopup.hidden) {
-      consume(); targetIssueShortcuts(selected.id); stepIssue(key === 'n' ? 1 : -1); return;
-    }
-    if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.key)) {
       if (!open && issuePopup.hidden) return;
-      consume(); targetIssueShortcuts(selected?.id || null); stepIssue(event.key === 'ArrowDown' ? 1 : -1); return;
+      consume(); targetIssueShortcuts(selected?.id || null); stepIssue(['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1); return;
     }
     const status = Object.keys(statusKeys).find(value => statusKeys[value] === event.key);
     if (!status) return;
