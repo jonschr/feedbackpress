@@ -1,3 +1,7 @@
+# Published 0.5.7 — December 2, 2026
+
+[FeedbackPress 0.5.7](https://github.com/jonschr/feedbackpress/releases/tag/0.5.7) tags source `21f1633664722e2de58e9e5390ac2bcf4536fb6b`. All 150 installable ZIP files match committed source. ZIP SHA256: `b6d96054e703f26500a0ec4a5e0b96c8dc4392a8878002b393aa7c1ba761e7f0`. Draft assets and all anonymous public ZIP/manifest/checksum downloads match byte for byte; public downloads returned HTTP 200 without observed throttling. Native normal/update-AJAX updater checks pass for 0.5.7 metadata without installing an update. PHP 8.1 runtime syntax and the WordPress security profile pass. No service deployment or database migration is required; no real profile or feedback was changed by release checks. Source-linked sites follow this checkout; packaged sites use the existing update feed. Private artifacts/receipts: `~/Library/Application Support/FeedbackPress/private/release-0.5.7-20261202T213404`.
+
 # Release candidate 0.5.7 — incomplete WordPress profile recovery, December 2, 2026
 
 - `php tests/incomplete-profile.php`: missing/malformed native email, name/email validation, duplicate-email recovery, authorization, current-user-only profile updates, complete-profile refusal and the pre-HTTP service actor guard. Standalone storage/HTTP doubles; no real account, feedback or email changes.
