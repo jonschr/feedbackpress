@@ -13,7 +13,7 @@ namespace {
 }
 namespace FeedbackPress {
     class Service { static function connection() { return ['project' => 'project-a']; } static function ensureConnection() {} }
-    class Identity { static function id($email) { return hash('sha256', $email); } }
+    class Identity { static function id($email) { return hash('sha256', $email); } static function needsProfile() { return false; } }
     class Admin { static function routes($route) {} }
     class Email_Verification { static function current() { return $GLOBALS["verifiedEmail"] ? ["email"=>"guest@example.test"] : null; } }
     class ReviewAccess { static function routes($route) {} }

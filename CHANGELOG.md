@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.7 — December 2, 2026
+
+- Prompt logged-in reviewers with incomplete WordPress profiles for their name and email before loading feedback, instead of forwarding an invalid actor to the service. Save the current account through WordPress, retain form input on failure, and continue after reloading.
+
 ## 0.5.6 — December 2, 2026
 
 - Use Right/Down for the next note and Left/Up for the previous note, including pagination and navigation between pages. N/P no longer navigate notes.

@@ -8,9 +8,10 @@ final class API {
     const ORDERS = ['created_asc', 'created_desc', 'updated_asc', 'updated_desc', 'completed_asc', 'completed_desc'];
     public static function error(string $message, int $status = 400, string $code = 'feedbackpress', int $retryAfter = 0): \WP_Error { return new \WP_Error($code, $message, ['status' => $status] + ($retryAfter > 0 ? ['retry_after' => $retryAfter] : [])); }
     public static function can_view(): bool { $m = settings()['mode']; if (!($m === 'everyone' || ($m === 'admins' && (current_user_can('manage_options') || ReviewAccess::member() || ReviewAccess::grant())))) return false; try { Service::ensureConnection(); } catch (\Throwable $e) { return false; } return bound(); }
-    public static function read($r = null) { if ($r && $r->get_header('origin')) { $home = wp_parse_url(home_url()); $origin = $home['scheme'] . '://' . $home['host'] . (isset($home['port']) ? ':' . $home['port'] : ''); if ($r->get_header('origin') !== $origin) return self::error('Open feedback on this site.', 403); } if ($r && $r->get_header('x-feedbackpress-network') && $r->get_header('x-feedbackpress-network') !== (Service::connection()['project'] ?? '')) return self::error('The project changed. Reload this page.', 409); return self::can_view() ? true : self::error('Feedback is unavailable.', 403); }
+    public static function read($r = null) { if ($r && $r->get_header('origin')) { $home = wp_parse_url(home_url()); $origin = $home['scheme'] . '://' . $home['host'] . (isset($home['port']) ? ':' . $home['port'] : ''); if ($r->get_header('origin') !== $origin) return self::error('Open feedback on this site.', 403); } if ($r && $r->get_header('x-feedbackpress-network') && $r->get_header('x-feedbackpress-network') !== (Service::connection()['project'] ?? '')) return self::error('The project changed. Reload this page.', 409); return !self::can_view() ? self::error('Feedback is unavailable.', 403) : (Identity::needsProfile() ? self::error('Enter your name and a valid email address to complete your WordPress profile.', 403, 'profile_required') : true); }
     public static function write(\WP_REST_Request $r, bool $requireIdentity = true) {
         if (!self::can_view()) return self::error('Feedback is unavailable.', 403);
+        if ($requireIdentity && Identity::needsProfile()) return self::error('Enter your name and a valid email address to complete your WordPress profile.', 403, 'profile_required');
         $actor = (string) $r->get_header('x-feedbackpress-expected-actor');
         if ($actor && (!is_user_logged_in() || !hash_equals(Identity::id(wp_get_current_user()->user_email), $actor))) return self::error('Your WordPress identity changed. Reload this page to continue.', 409);
         if ($r->get_header('x-feedbackpress-network') && $r->get_header('x-feedbackpress-network') !== (Service::connection()['project'] ?? '')) return self::error('The project changed. Reload before saving.', 409);
@@ -104,6 +105,7 @@ final class API {
             $result = Service::request('POST', $path, $body, self::key($r), true);
             return !empty($result['deleted']) ? $result : Service::view($result);
         }, fn($r) => self::privateWrite($r));
+        $route('/identity/profile', 'POST', [Identity::class, 'completeProfile'], fn($r) => self::write($r, false));
         $route('/identity/verification', 'POST', [Email_Verification::class, 'request'], fn($r) => self::write($r, false));
         $route('/identity/verification', 'GET', function () { $person = is_user_logged_in() ? Identity::request(new \WP_REST_Request('GET')) : Email_Verification::current(); return ['verified' => (bool) $person, 'reviewer' => $person]; }, $read);
         $route('/identity', 'POST', fn($r) => Service::person(Service::request('POST', '/people', Identity::request($r))));
@@ -165,7 +167,7 @@ final class API {
             } return $served;
         }, 10, 3);
     }
-    public static function privateRead() { return is_user_logged_in() && self::can_view() ? true : self::error('Log in to WordPress to access private notes.', 403); }
+    public static function privateRead() { return is_user_logged_in() ? self::read() : self::error('Log in to WordPress to access private notes.', 403); }
     public static function privateWrite($r) { return self::privateRead() === true ? self::write($r) : self::privateRead(); }
     public static function key($r): string {
         $key = $r->get_header('idempotency-key');

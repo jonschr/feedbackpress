@@ -134,7 +134,7 @@ final class Service {
         if ($key) $headers['Idempotency-Key'] = $key;
         if ($actor) {
             if (!is_user_logged_in()) throw new \RuntimeException('Log in to WordPress to access private notes.', 403);
-            $u = wp_get_current_user(); $headers['X-FeedbackPress-Actor'] = self::pack(['email' => strtolower(trim($u->user_email)), 'name' => $u->display_name]);
+            $headers['X-FeedbackPress-Actor'] = self::pack(Identity::request(new \WP_REST_Request('GET')));
         }
         if ($body !== null) $headers['Content-Type'] = $method === 'PUT' ? ($uploadMime ?? (new \finfo(FILEINFO_MIME_TYPE))->buffer($body)) : 'application/json';
         $start = microtime(true);

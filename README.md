@@ -2,7 +2,7 @@
 
 Visual feedback for WordPress, backed by one central FeedbackPress service.
 
-**0.5.6** requires an account key and compatible service; existing peer-sync feedback stays untouched and is not imported. The existing WordPress update feed offers this release to both legacy and central installations. After updating a legacy copy, connect an account key and select or create its central project in WordPress settings. See the [changelog](CHANGELOG.md).
+**0.5.7** requires an account key and compatible service; existing peer-sync feedback stays untouched and is not imported. The existing WordPress update feed offers this release to both legacy and central installations. After updating a legacy copy, connect an account key and select or create its central project in WordPress settings. See the [changelog](CHANGELOG.md).
 
 - Pin issues to page elements and discuss them with replies.
 - Capture screenshots and attach images, PDFs, spreadsheets or documents (15 MiB each).
@@ -21,6 +21,8 @@ Connect your account with a license or access key, then choose a project from th
 The customer key is a FeedbackPress account access key or the license supplied with a FeedbackPress purchase. Lemon Squeezy merchant API keys belong only on the central service. Project creation, selection and connected-site management all happen in WordPress, without another FeedbackPress login. See the [setup guide](docs/GETTING-STARTED.md), including the current pilot boundary.
 
 Review access defaults to logged-in administrators and explicitly invited WordPress accounts. Share a review link for client access, or explicitly enable access for everyone. Copied links and email invitations use the project’s public HTTPS destination, never its local development URL. Links have no time-based expiry; Settings → FeedbackPress → Review access includes Revoke all shared links for the entire project. This also ends link-based browser sessions without disconnecting sites or removing WordPress accounts.
+
+Logged-in reviewers need a valid name and email on their WordPress profile. If either is missing or invalid, FeedbackPress asks “Who are you?” before loading feedback. Save and continue updates only the current WordPress account’s display name and email; validation failures retain the form.
 
 Guests can read shared feedback without identifying. Before their first ticket, reply or other contribution, they choose native WordPress login or verify their email. Email proof links expire after 15 minutes and can be used once; a Secure, HttpOnly cookie remembers the verified address for 180 days. Those short-lived proof links are separate from persistent shared-access links. Project-wide revocation also invalidates remembered guest access. Verification authorizes shared contributions and editing their own comments; private notes still require WordPress login. Editable name/email cookies are only form defaults, never proof of ownership.
 

@@ -774,6 +774,7 @@
   let syncRetryAt = 0, nonceRefresh = null;
   let writeTail = Promise.resolve(), nextWriteAt = 0;
   async function api(path, options = {}) {
+    if (c.needsProfile && path !== 'identity/profile') { withIdentity(() => location.reload()); throw new Error('Enter your name and email to continue.'); }
     const headers = { 'X-WP-Nonce': c.nonce, ...(c.authorId ? { 'X-FeedbackPress-Expected-Actor': c.authorId } : {}), ...(c.network ? { 'X-FeedbackPress-Network': c.network } : {}), ...options.headers };
     const writes = options.method && options.method !== 'GET';
     if(writes&&!reviewAccess.can_create&&path==='issues')throw Error('New client tickets are paused. You can still reply to existing tickets.');
@@ -882,8 +883,8 @@
     if (verificationTimer !== null) clearTimeout(verificationTimer);
     verificationTimer = null;
   }
-  function identified() { return name && (c.userName || (c.verifiedReviewer && c.verifiedReviewer.email === email.toLowerCase())); }
-  function withReadAccess(action) { return action(); }
+  function identified() { return !c.needsProfile && name && (c.userName || (c.verifiedReviewer && c.verifiedReviewer.email === email.toLowerCase())); }
+  function withReadAccess(action) { return c.needsProfile ? withIdentity(action) : action(); }
   function withIdentity(action) {
     if (busy) return;
     if (identified()) {
@@ -891,17 +892,18 @@
       return action();
     }
     stopVerification();
-    identity.replaceChildren(el('header', {}, el('h2', {}, 'Choose how to continue'), button(icon('close'), () => { stopVerification(); identity.hidden = true; launcher.focus(); }, { class: 'fp-icon-button', 'aria-label': 'Dismiss name prompt', 'aria-keyshortcuts': 'Escape' })));
+    identity.replaceChildren(el('header', {}, el('h2', {}, c.needsProfile ? 'Who are you?' : 'Choose how to continue'), button(icon('close'), () => { stopVerification(); identity.hidden = true; launcher.focus(); }, { class: 'fp-icon-button', 'aria-label': 'Dismiss name prompt', 'aria-keyshortcuts': 'Escape' })));
     const input = el('input', { name: 'author', 'aria-label': 'Your name', required: true, maxlength: 120, autocomplete: 'name', placeholder: 'Your name' }); input.value = name;
     const mail = el('input', { name: 'email', type: 'email', required: true, maxlength: 254, autocomplete: 'email', placeholder: 'Email address', 'aria-label': 'Email address' }); mail.value = email;
     let login = null;
-    if (c.loginUrl) {
+    if (c.needsProfile) identity.append(el('p', { class: 'subtle' }, 'Your WordPress profile needs a name and valid email address. Save them to continue with feedback.'));
+    if (c.loginUrl && !c.needsProfile) {
       const url = new URL(c.loginUrl); url.searchParams.set('redirect_to', location.href);
       login = el('a', { class: 'identity-login fp-primary', href: url.href }, 'Log in to this site');
       identity.append(login, el('p', { class: 'identity-guest-label subtle' }, 'Or verify your email to continue'));
     }
     const status = el('p', { class: 'subtle verification-status', role: 'status', hidden: true });
-    const submit = el('button', { type: 'submit', class: c.loginUrl ? 'fp-quiet' : 'fp-primary' }, 'Send verification email');
+    const submit = el('button', { type: 'submit', class: login ? 'fp-quiet' : 'fp-primary' }, c.needsProfile ? 'Save and continue' : 'Send verification email');
     let request = null, sending = false;
     const check = async sequence => {
       if (sequence !== verificationSequence || identity.hidden || !request) return;
@@ -921,6 +923,15 @@
     const form = el('form', { onsubmit: async event => {
       event.preventDefault(); if (sending || !input.value.trim() || !form.reportValidity()) return;
       const address = mail.value.trim().toLowerCase();
+      if (c.needsProfile) {
+        sending = true; submit.disabled = true; input.disabled = true; mail.disabled = true; status.hidden = false; status.textContent = 'Saving your WordPress profile…';
+        try {
+          await api('identity/profile', { method: 'POST', body: { author: input.value.trim(), author_email: address } });
+          location.reload();
+        } catch (error) { status.textContent = error.message; }
+        finally { sending = false; submit.disabled = false; input.disabled = false; mail.disabled = false; }
+        return;
+      }
       if (!request || request.email !== address || request.name !== input.value.trim() || request.sent) request = { id: crypto.randomUUID(), email: address, name: input.value.trim(), expires: Date.now() + 15 * 60000 };
       const attempt = verificationSequence;
       sending = true; submit.disabled = true; input.disabled = true; mail.disabled = true; status.hidden = false; status.textContent = 'Sending verification email…';
@@ -932,7 +943,7 @@
       } catch (error) { status.textContent = error.message; }
       finally { sending = false; submit.disabled = false; input.disabled = false; mail.disabled = false; }
     } }, el('label', {}, 'Name', input), el('label', {}, 'Email', mail), submit, status);
-    form.addEventListener('input', () => { if (request && request.email === mail.value.trim().toLowerCase() && request.name === input.value.trim()) return; stopVerification(); request = null; status.hidden = true; submit.textContent = 'Send verification email'; });
+    form.addEventListener('input', () => { if (request && request.email === mail.value.trim().toLowerCase() && request.name === input.value.trim()) return; stopVerification(); request = null; status.hidden = true; submit.textContent = c.needsProfile ? 'Save and continue' : 'Send verification email'; });
     identity.append(form); identity.hidden = false; (login || input).focus();
   }
   function toggle(value) {
@@ -3484,8 +3495,11 @@
   root.addEventListener('keydown', activity);
   window.addEventListener('keydown', event => { if (['c', 'v', 't'].includes(event.key.toLowerCase()) && !event.composedPath().some(node => node instanceof Element && (node.matches('input, textarea, select') || node.isContentEditable))) activity(); });
   document.addEventListener('visibilitychange', () => { clearTimeout(syncTimer); syncTimer = null; if (!document.hidden) activity(); });
-  resumeJobs().catch(() => message('Queued browser work could not be restored. Keep this page open and retry.'));
-  syncReady = true;
-  if (c.activitySync) syncActivity(true); else { refreshReviewAccess(); loadReplyCounts(); }
-  if (!requestNumber) load();
+  if (c.needsProfile) withIdentity(() => location.reload());
+  else {
+    resumeJobs().catch(() => message('Queued browser work could not be restored. Keep this page open and retry.'));
+    syncReady = true;
+    if (c.activitySync) syncActivity(true); else { refreshReviewAccess(); loadReplyCounts(); }
+    if (!requestNumber) load();
+  }
 })();

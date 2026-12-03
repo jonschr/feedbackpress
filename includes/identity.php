@@ -2,6 +2,21 @@
 namespace FeedbackPress;
 defined('ABSPATH') || exit;
 final class Identity {
+    public static function native(): ?array {
+        if (!is_user_logged_in()) return null;
+        $u = wp_get_current_user(); $email = strtolower(trim($u->user_email)); $name = trim($u->display_name);
+        return $name && strlen($name) <= 120 && is_email($email) && strlen($email) <= 254 ? ['name' => $name, 'email' => $email] : null;
+    }
+    public static function needsProfile(): bool { return is_user_logged_in() && !self::native(); }
+    public static function completeProfile(\WP_REST_Request $r): array {
+        if (!is_user_logged_in() || !current_user_can('edit_user', get_current_user_id())) throw new \RuntimeException('Log in to update your WordPress profile.', 403);
+        if (!self::needsProfile()) throw new \RuntimeException('Your WordPress profile is already complete. Reload this page.', 409);
+        $person = self::claim($r);
+        $result = wp_update_user(['ID' => get_current_user_id(), 'display_name' => $person['name'], 'user_email' => $person['email']]);
+        // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- REST serializes this message as JSON; the prompt renders it with textContent.
+        if (is_wp_error($result)) throw new \InvalidArgumentException($result->get_error_message());
+        return ['saved' => true];
+    }
     public static function id(string $email): string { return hash('sha256', strtolower(trim($email))); }
     public static function users(): array {
         $people = [];
@@ -9,7 +24,10 @@ final class Identity {
         return $people;
     }
     public static function request(\WP_REST_Request $r): array {
-        if (is_user_logged_in()) { $u = wp_get_current_user(); return ['name' => $u->display_name, 'email' => strtolower(trim($u->user_email))]; }
+        if (is_user_logged_in()) {
+            if ($person = self::native()) return $person;
+            throw new \RuntimeException('Enter your name and a valid email address to complete your WordPress profile.', 403);
+        }
         $verified = Email_Verification::current();
         if (!$verified) throw new \RuntimeException('Log in or verify your email before leaving feedback.', 403);
         return ['name' => $verified['name'], 'email' => $verified['email']];
