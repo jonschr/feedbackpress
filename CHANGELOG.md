@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.13 — December 4, 2026
 
 - Open shared ticket links from the site root so deleted or redirected source pages do not block the conversation.
 - Keep directly linked tickets open after a page redirect instead of sending reviewers back to the original URL; locate page elements only on the ticket’s original page.
