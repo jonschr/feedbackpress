@@ -110,6 +110,7 @@
   }
   if (!c.userName && c.verifiedReviewer) { name = c.verifiedReviewer.name; email = c.verifiedReviewer.email; actorId = c.verifiedReviewer.id || ''; }
   const sortLabels = { created_asc: 'Created: oldest first', created_desc: 'Created: newest first', updated_desc: 'Last edited: newest first', updated_asc: 'Last edited: oldest first', completed_desc: 'Completed: newest first', completed_asc: 'Completed: oldest first' };
+  const issueDayFormat = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'long', day: 'numeric' });
   let reviewAccess = {paused:false,account_owner:false,can_create:true};
   let syncTimer = null, syncBusy = false, syncAttempt = 0, syncCursor = c.cursor || 0;
   let syncReady = false;
@@ -117,7 +118,7 @@
   const viewKey = 'feedbackpress-view:' + c.home;
   const filterDisclosureKey = 'feedbackpress-status-drawer:' + c.home;
   try { filterOpen = localStorage.getItem(filterDisclosureKey) !== 'false'; } catch (_) {}
-  const collapsedPages = new Set(), sharedPagePaths = new Set();
+  const collapsedPages = new Set(), sharedPagePaths = new Set(), collapsedDates = new Set(), sharedDateKeys = new Set();
   let sidebarSide = 'right', pageLayout = 'room';
   let markerStyle = 'pins';
   const markerStyleKey = 'feedbackpress-marker-style:' + c.home;
@@ -126,7 +127,7 @@
   const dockPreferenceKey = 'feedbackpress-docked:' + c.home;
   try { issueWindowDocked = localStorage.getItem(dockPreferenceKey) === 'true'; } catch (_) {}
   function saveDockPreference() { try { localStorage.setItem(dockPreferenceKey, String(issueWindowDocked)); } catch (_) {} }
-  let keepListOrder = false, localWriteVersion = 0, pinDrag = null, suppressedPin = null, listLoaded = false, listLoading = true, listError = '', listScroll = 0, hasListPosition = false, resumeOpen = false, deferredIssueRender = false, deferredListRender = false;
+  let keepListOrder = false, localWriteVersion = 0, pinDrag = null, suppressedPin = null, listLoaded = false, listLoading = true, listError = '', listScroll = 0, listAnchor = null, hasListPosition = false, listNavigationPending = false, resumeOpen = false, deferredIssueRender = false, deferredListRender = false;
   const editDrafts = new Map();
   const replyDrafts = new Map();
   let imageDropJob = null, imageDropTarget = null, imageDropTimer = null;
@@ -163,6 +164,7 @@
     if (view.scope === 'current') scope = 'current';
     if (['page', 'none'].includes(view.grouping)) grouping = view.grouping;
     for (const path of (Array.isArray(view.collapsedPages) ? view.collapsedPages : []).slice(0, 200)) if (typeof path === 'string') { collapsedPages.add(path); sharedPagePaths.add(path); }
+    for (const key of (Array.isArray(view.collapsedDates) ? view.collapsedDates : []).slice(0, 200)) if (typeof key === 'string' && /^(created|updated|completed)_at:(\d{4,}-\d{1,2}-\d{1,2}|unknown)$/.test(key)) { collapsedDates.add(key); sharedDateKeys.add(key); }
     scopePath = view.scopePath;
     if (typeof view.search === 'string') search = view.search;
     if (Array.isArray(view.filter)) filter = Object.keys(labels).filter(status => view.filter.includes(status));
@@ -172,14 +174,15 @@
     listPage = Math.max(1, Number(view.page) || 1);
     hasListPosition = Number.isFinite(view.scrollTop) && view.scrollTop >= 0;
     listScroll = hasListPosition ? view.scrollTop : 0;
+    if (hasListPosition && typeof view.scrollAnchor?.id === 'string' && Number.isFinite(view.scrollAnchor.offset)) listAnchor = view.scrollAnchor;
     resumeOpen = view.open === true;
     if (view.sidebarSide === 'left') sidebarSide = 'left';
     if (['room', 'overlay'].includes(view.pageLayout)) pageLayout = view.pageLayout;
   } catch (_) { /* Storage is optional. */ }
-  function saveView() { try { sessionStorage.setItem(viewKey, JSON.stringify({ statusVersion: 5, sort, scope, grouping, scopePath, collapsedPages: [...collapsedPages].filter(path => sharedPagePaths.has(path)).slice(-200), search, filter, page: listPage, scrollTop: hasListPosition ? listScroll : undefined, open: open || Boolean(openingIssue), sidebarSide, pageLayout })); } catch (_) {} }
+  function saveView() { if (listNavigationPending) return; try { sessionStorage.setItem(viewKey, JSON.stringify({ statusVersion: 5, sort, scope, grouping, scopePath, collapsedPages: [...collapsedPages].filter(path => sharedPagePaths.has(path)).slice(-200), collapsedDates: [...collapsedDates].filter(key => sharedDateKeys.has(key)).slice(-200), search, filter, page: listPage, scrollTop: hasListPosition ? listScroll : undefined, scrollAnchor: listAnchor && !privateIssueIds.has(listAnchor.id) ? listAnchor : null, open: open || Boolean(openingIssue), sidebarSide, pageLayout })); } catch (_) {} }
   const homePath = new URL(c.home).pathname.replace(/\/$/, '');
   const pagePath = (location.pathname.slice(homePath.length) || '/') + location.search;
-  if (scope === 'current' && scopePath !== pagePath) { listPage = 1; listScroll = 0; hasListPosition = false; }
+  if (scope === 'current' && scopePath !== pagePath) { listPage = 1; listScroll = 0; listAnchor = null; hasListPosition = false; }
   scopePath = pagePath;
   if (scope === 'current') grouping = 'none';
   const issueCache = new Map(), issueReads = new Map(), privateIssueIds = new Set();
@@ -195,7 +198,7 @@
   }
   function persistIssueCache(carryView = false) {
     cacheSaveTimer = null;
-    if (cacheDenied) return;
+    if (cacheDenied || listNavigationPending) return;
     const visible = issues.filter(issue => !issue.pending);
     const view = listLoaded && selected?.visibility !== 'private' && !visible.some(issue => issue.visibility === 'private' || issue.activity.some(event => event.payload?.visibility === 'private')) && loadedListSignature === listSignature() ? { at: Date.now(), signature: listSignature(), ids: visible.map(issue => issue.id), total: total - (issues.length - visible.length), selected: selected?.id, detailOpen: !issuePopup.hidden, counts: statusCounts, projectCounts: projectCounts && !projectCounts.contains_private && ![...sharedJobs.values()].some(job => job.phase === 'text') ? projectCounts : null, pointer: lastPointer, threads: [...threadScrolls].filter(([id]) => !privateIssueIds.has(id)).slice(-200) } : null;
     const priority = new Set([selected?.id, ...visible.map(issue => issue.id)]);
@@ -647,8 +650,29 @@
     saveView();
   }
   function captureListScroll() {
+    if (listNavigationPending) return;
     const list = panel.querySelector('.issue-list');
-    if (stylesReady && !panel.hidden && !listLoading && list?.feedbackpressPositioned && list.querySelector('.issue-row')) { listScroll = list.scrollTop; hasListPosition = true; }
+    if (stylesReady && !panel.hidden && list?.feedbackpressPositioned && list.querySelector('.issue-row')) {
+      listScroll = list.scrollTop; hasListPosition = true;
+      const bounds = list.getBoundingClientRect();
+      const row = [...list.querySelectorAll('.issue-row')].find(row => { const rect = row.getBoundingClientRect(); return row.dataset.visibility !== 'private' && !row.closest('[inert]') && rect.bottom > bounds.top && rect.top < bounds.bottom; });
+      listAnchor = row ? { id: row.dataset.issue, offset: row.getBoundingClientRect().top - bounds.top } : null;
+    }
+  }
+  function restoreListScroll(list = panel.querySelector('.issue-list')) {
+    if (!stylesReady || panel.hidden || !list || listNavigationPending) return;
+    list.scrollTop = listScroll;
+    const row = listAnchor && [...list.querySelectorAll('.issue-row')].find(row => row.dataset.issue === listAnchor.id);
+    if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - listAnchor.offset;
+    list.feedbackpressPositioned = Boolean(list.querySelector('.issue-row'));
+    if (!listLoading && list.feedbackpressPositioned) { listScroll = list.scrollTop; hasListPosition = true; saveView(); }
+  }
+  function preserveListNavigation() {
+    captureListScroll(); captureThreadScroll(); saveView();
+    if (cacheSaveTimer !== null) { clearTimeout(cacheSaveTimer); cacheSaveTimer = null; }
+    persistIssueCache(true);
+    // Keep unload/layout callbacks from replacing the view captured at the navigation click.
+    listNavigationPending = true;
   }
   function prepareListReveal() {
     const list = panel.querySelector('.issue-list');
@@ -700,19 +724,20 @@
   }
   function resetListScroll() {
     restoringList = false; keepListOrder = false;
-    listScroll = 0; hasListPosition = true;
-    const list = panel.querySelector('.issue-list'); if (list) list.scrollTop = 0;
+    listScroll = 0; listAnchor = null; hasListPosition = true;
+    const list = panel.querySelector('.issue-list'); if (list) { list.feedbackpressPositioned = false; list.scrollTop = 0; }
   }
   root.append(pins, pageNotes, pageNoteDrop, highlight, toolbar, panel, tether, draftPin, composer, issuePopup, lightbox, identity);
   const interruptLocate = event => {
+    if (!pageLeaving) listNavigationPending = false;
     // Reading the thread/list stops correction without re-enabling the page's scroll snap.
     if (event.composedPath().includes(host)) stopLocate();
     else cancelLocate();
   };
   for (const type of ['wheel', 'touchstart', 'pointerdown']) addEventListener(type, interruptLocate, { capture: true, passive: true });
-  addEventListener('keydown', event => { if (event.key === 'Escape') cancelLocate(); else if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab'].includes(event.key)) interruptLocate(event); }, true);
+  addEventListener('keydown', event => { if (!pageLeaving) listNavigationPending = false; if (event.key === 'Escape') cancelLocate(); else if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Tab'].includes(event.key)) interruptLocate(event); }, true);
   document.addEventListener('visibilitychange', () => { if (document.hidden) cancelLocate(); });
-  root.addEventListener('scroll', event => { if (event.target.matches?.('.issue-list') && !panel.hidden && !listLoading) { captureListScroll(); saveView(); } }, { capture: true, passive: true });
+  root.addEventListener('scroll', event => { if (event.target.matches?.('.issue-list') && !panel.hidden) { captureListScroll(); saveView(); } }, { capture: true, passive: true });
   root.addEventListener('scroll', event => { if (event.target === issuePopup.querySelector('.issue-thread')) captureThreadScroll(); }, { capture: true, passive: true });
   root.addEventListener('scroll', queueScrollCues, { capture: true, passive: true });
   root.addEventListener('load', queueScrollCues, true);
@@ -872,7 +897,7 @@
     const currentActor = response.headers.get('X-FeedbackPress-Actor-Id');
     if (c.privateNotes && currentActor !== null && currentActor !== (c.authorId || '')) {
       c.privateNotes = false; ownRevisions.clear(); privateIssueIds.clear(); pendingRequests.clear(); try { sessionStorage.removeItem(revisionsKey); } catch (_) {} for (const [id,job] of sharedJobs) if (job.private) sharedJobs.delete(id); renderJobs(); privateNotes.clear(); pendingPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); replyDrafts.clear(); replyFiles.clear();
-      projectCounts = null; statusCounts = null; countedStatuses.clear(); issueCache.clear(); issues = []; pageIssues = []; selected = null; collapsedPages.clear(); sharedPagePaths.clear(); cacheDenied = true; notesRequest++;
+      projectCounts = null; statusCounts = null; countedStatuses.clear(); issueCache.clear(); issues = []; pageIssues = []; selected = null; collapsedPages.clear(); sharedPagePaths.clear(); collapsedDates.clear(); sharedDateKeys.clear(); cacheDenied = true; notesRequest++;
       clearAttachments(true); clearEnvironments(); clearSharing(); dismissInterface(); issuePopup.replaceChildren();
       try { sessionStorage.removeItem(cacheKey); } catch (_) {}
       const error = new Error('Your WordPress identity changed. Reload this page to continue.'); error.status = 403; message(error.message); throw error;
@@ -886,7 +911,7 @@
       const creationPaused=data.code==='feedback_paused', ownerDenied=route==='review-access'&&data.code==='account_owner_required';
       if(creationPaused||ownerDenied)applyReviewAccess({paused:creationPaused||reviewAccess.paused,account_owner:false,can_create:!creationPaused&&!reviewAccess.paused});
       if ([401, 403].includes(response.status) && !route.includes('/notes') && route !== 'reply-counts' && !verificationRequired && route !== 'identity/verification' && !creationPaused && !ownerDenied && !(route.startsWith('admin/') && response.status === 403)) {
-        cancelLocate(); issueCache.clear(); collapsedPages.clear(); sharedPagePaths.clear(); clearAttachments(true); cacheDenied = true;
+        cancelLocate(); issueCache.clear(); collapsedPages.clear(); sharedPagePaths.clear(); collapsedDates.clear(); sharedDateKeys.clear(); clearAttachments(true); cacheDenied = true;
         if (cacheSaveTimer !== null) clearTimeout(cacheSaveTimer); cacheSaveTimer = null;
         try { sessionStorage.removeItem(cacheKey); } catch (_) {}
         issues = []; pageIssues = []; selected = null; statusCounts = null; projectCounts = null; countedStatuses.clear(); knownIssues = null; notesRequest++; privateNotes.clear(); pendingPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); threadScrolls.clear(); issuePopup.replaceChildren();
@@ -1080,6 +1105,7 @@
       // A sync response cannot stand in for the first filtered, paginated list read.
       const restoring = restoringList, restoreOrder = keepListOrder, retained = preserveOrder && keepListOrder && listLoaded && !restoring;
       listLoading = !retained && !restoring; listError = '';
+      panel.querySelector('.issue-list')?.setAttribute('aria-busy', String(listLoading || Boolean(openingIssue) || !stylesReady));
       if (open && !draft && !issues.length) render();
       const pinRead = loadPagePins(filter).then(currentPins => {
         if (ticket !== requestNumber || cacheDenied) return;
@@ -1181,15 +1207,20 @@
     if (options) options.hidden = true;
     if (restoreFocus) trigger?.focus();
   }
+  function paintStatusFilter() {
+    const trigger = panel.querySelector('.status-filter-trigger'), summary = filterSummary();
+    trigger.querySelector('.filter-summary').textContent = summary;
+    trigger.dataset.tooltip = summary;
+    trigger.dataset.selectedCount = filter.length + '/' + Object.keys(labels).length;
+    for (const input of panel.querySelectorAll('[data-filter-status]')) input.checked = filter.includes(input.dataset.filterStatus);
+  }
   function statusFilterControl() {
     const options = el('fieldset', { id: 'fp-status-options', class: 'status-filter-options', hidden: !filterOpen }, el('legend', { class: 'visually-hidden' }, 'Visible statuses'));
     for (const [status, label] of Object.entries(labels)) {
       const input = el('input', { type: 'checkbox', checked: filter.includes(status), 'data-filter-status': status, 'aria-description': statusCounts ? `${statusCounts[status]} matching issues` : 'Count loading', onchange: event => {
         filter = Object.keys(labels).filter(value => value === status ? event.target.checked : filter.includes(value));
         listPage = 1; resetListScroll(); saveView();
-        const summary = filterSummary();
-        panel.querySelector('.filter-summary').textContent = summary;
-        panel.querySelector('.status-filter-trigger').dataset.tooltip = summary;
+        paintStatusFilter();
         load();
       } });
       input.setAttribute('aria-label', label);
@@ -1198,11 +1229,12 @@
     const trigger = button(el('span', { class: 'filter-summary' }, filterSummary()), () => {
       filterOpen = !filterOpen; options.hidden = !filterOpen; trigger.setAttribute('aria-expanded', String(filterOpen));
       try { localStorage.setItem(filterDisclosureKey, String(filterOpen)); } catch (_) {}
-    }, { class: 'status-filter-trigger', 'aria-label': 'Filter statuses', 'aria-expanded': String(filterOpen), 'aria-controls': 'fp-status-options', title: filterSummary() });
+    }, { class: 'status-filter-trigger', 'aria-label': 'Filter statuses', 'aria-expanded': String(filterOpen), 'aria-controls': 'fp-status-options', 'data-selected-count': `${filter.length}/${Object.keys(labels).length}`, title: filterSummary() });
     trigger.append(icon('chevron'));
     return { trigger: el('div', { class: 'status-filter' }, trigger), options };
   }
   function render() {
+    if (listNavigationPending) return;
     if (!cacheDenied && panel.querySelector('.note-actions:popover-open')) { deferredListRender = true; return; }
     deferredListRender = false;
     captureListScroll();
@@ -1214,25 +1246,29 @@
     const focusedTrigger = root.activeElement?.classList.contains('status-filter-trigger');
     const focusedView = root.activeElement?.getAttribute('aria-label');
     const changeView = () => { listPage = 1; resetListScroll(); saveView(); load(); };
-    const order = el('select', { 'aria-label': 'Order issues', 'data-tooltip': 'Order issues: ' + sortLabels[sort], onchange: event => { sort = event.target.value; if (sort.startsWith('completed_') && !filter.includes('done')) filter = [...filter, 'done']; changeView(); } }, ...Object.entries(sortLabels).map(([value, label]) => el('option', { value }, label))); order.value = sort;
+    const order = el('select', { 'aria-label': 'Order issues', 'data-tooltip': 'Order issues: ' + sortLabels[sort], onchange: event => {
+      sort = event.target.value; scope = 'all'; grouping = 'none'; pages.value = 'list';
+      if (sort.startsWith('completed_') && !filter.includes('done')) { filter = [...filter, 'done']; paintStatusFilter(); }
+      changeView();
+    } }, ...Object.entries(sortLabels).map(([value, label]) => el('option', { value }, label))); order.value = sort;
     const orderControl = el('span', { class: 'order-control' }, icon('sort'), order);
     const heading = el('header', { class: 'panel-header' }, panelBrand,
-      el('div', { class: 'panel-actions' }, orderControl, button(icon('plus'), () => withIdentity(startPick), { class: 'fp-icon-button', 'aria-label': 'Leave feedback', title: 'Leave feedback', disabled:!reviewAccess.can_create, 'data-tooltip-shortcut': 'C', 'aria-keyshortcuts': 'C' }), button(icon('text'),()=>withIdentity(()=>startPick(true)),{class:'fp-icon-button','aria-label':'Change text',title:'Change text',disabled:!reviewAccess.can_create,'data-tooltip-shortcut':'T','aria-keyshortcuts':'T'}), button(icon('close'), () => toggle(false), { class: 'fp-icon-button', 'aria-label': 'Dismiss issues', 'data-tooltip-shortcut': 'V', 'aria-keyshortcuts': 'V' })),
-      el('div', { class: 'panel-heading', 'aria-live': 'polite', 'aria-atomic': 'true' }, el('span', { class: 'issue-count open-issue-count' }, projectCountLabel('open')), el('span', { class: 'issue-count closed-issue-count', hidden: !projectCounts }, projectCountLabel('closed'))));
+      el('div', { class: 'panel-heading', 'aria-live': 'polite', 'aria-atomic': 'true' }, el('span', { class: 'issue-count open-issue-count' }, projectCountLabel('open')), el('span', { class: 'issue-count closed-issue-count', hidden: !projectCounts }, projectCountLabel('closed'))),
+      el('div', { class: 'panel-actions' }, button(icon('plus'), () => withIdentity(startPick), { class: 'fp-icon-button', 'aria-label': 'Leave feedback', title: 'Leave feedback', disabled:!reviewAccess.can_create, 'data-tooltip-shortcut': 'C', 'aria-keyshortcuts': 'C' }), button(icon('text'),()=>withIdentity(()=>startPick(true)),{class:'fp-icon-button','aria-label':'Change text',title:'Change text',disabled:!reviewAccess.can_create,'data-tooltip-shortcut':'T','aria-keyshortcuts':'T'}), button(icon('close'), () => toggle(false), { class: 'fp-icon-button', 'aria-label': 'Dismiss issues', 'data-tooltip-shortcut': 'V', 'aria-keyshortcuts': 'V' })));
     const searchField = el('input', { type: 'search', class: 'issue-search', 'aria-label': 'Search issues and replies', placeholder: 'Search…', value: search, oninput: event => {
       search = event.target.value; listPage = 1; resetListScroll(); saveView(); requestNumber++;
       clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 200);
     } });
-    const pages = el('select', { 'aria-label': 'Issue page view', onchange: event => { scope = event.target.value === 'current' ? 'current' : 'all'; grouping = event.target.value === 'paged' ? 'page' : 'none'; changeView(); } }, el('option', { value: 'list' }, 'Issues list'), el('option', { value: 'paged' }, 'Issues by page'), el('option', { value: 'current' }, 'Current page')); pages.value = scope === 'current' ? 'current' : grouping === 'page' ? 'paged' : 'list';
-    const list = el('div', { class: 'issue-list', 'aria-busy': String(listLoading || Boolean(openingIssue) || !stylesReady) });
+    const pages = el('select', { 'aria-label': 'Issue page view', onchange: event => { scope = event.target.value === 'current' ? 'current' : 'all'; grouping = event.target.value === 'paged' ? 'page' : 'none'; changeView(); } }, el('option', { value: 'list' }, 'Issues by date'), el('option', { value: 'paged' }, 'Issues by page'), el('option', { value: 'current' }, 'Current page')); pages.value = scope === 'current' ? 'current' : grouping === 'page' ? 'paged' : 'list';
+    const list = el('div', { class: 'issue-list', 'data-grouping': grouping, 'aria-busy': String(listLoading || Boolean(openingIssue) || !stylesReady) });
     const statuses = statusFilterControl();
-    panelContents.replaceChildren(el('div', { class: 'panel-tools' }, heading, el('div', { class: 'list-controls' }, el('div', { class: 'search-field' }, icon('search'), searchField), el('div', { class: 'filters' }, pages, statuses.trigger)), statuses.options), list);
+    panelContents.replaceChildren(el('div', { class: 'panel-tools' }, heading, el('div', { class: 'list-controls' }, el('div', { class: 'search-field' }, icon('search'), searchField), el('div', { class: 'filters' }, pages, statuses.trigger), orderControl), statuses.options), list);
     if (!issues.length) {
-      if (listLoading) list.append(el('div', { class: 'list-placeholder', role: 'status', 'aria-label': 'Loading issues' }, ...Array.from({ length: 3 }, () => el('div', {}, el('span'), el('span'), el('span')))));
+      if (listLoading) list.append(el('div', { class: 'list-placeholder', role: 'status', 'aria-label': 'Loading issues', style: hasListPosition ? `padding-top:${listScroll}px;min-height:${listScroll + innerHeight}px` : null }, ...Array.from({ length: 3 }, () => el('div', {}, el('span'), el('span'), el('span')))));
       else if (listError) list.append(el('div', { class: 'empty', role: 'status' }, el('p', { class: 'subtle' }, listError), button('Try again', () => load(), { class: 'fp-quiet' })));
       else list.append(el('p', { class: 'empty subtle' }, search.trim() ? 'No issues match this search and status filter.' : 'No issues match this filter.'));
     }
-    let path = null, rows = list, groupIndex = 0;
+    let path = null, day = null, rows = list, groupIndex = 0;
     for (const issue of issues) {
       if (issue.visibility !== 'private') sharedPagePaths.add(issue.path);
       if (grouping === 'page' && path !== issue.path) {
@@ -1241,30 +1277,42 @@
         rows = el('div', { class: 'page-rows-content' });
         const collapsed = collapsedPages.has(path);
         const fold = el('div', { id, class: 'page-rows', inert: collapsed, 'aria-hidden': String(collapsed), ontransitionend: event => { if (event.target === event.currentTarget) { captureListScroll(); saveView(); queueScrollCues(); } } }, rows);
-        const toggle = button(icon('chevron'), () => setPageCollapsed(groupPath, !collapsedPages.has(groupPath)), { class: 'page-toggle', 'aria-expanded': String(!collapsed), 'aria-controls': id, 'aria-label': 'Toggle issues for ' + name });
-        list.append(el('section', { class: 'page-group', 'data-page-path': path }, el('div', { class: 'page-heading' }, toggle, el('div', { class: 'page-heading-copy' }, el('h3', { class: 'page-title' }, name), el('a', { class: 'page-url', href: c.home + path }, pageLabel(path)))), fold));
+        const toggle = button(icon('chevron'), () => setGroupCollapsed('page', groupPath, !collapsedPages.has(groupPath)), { class: 'page-toggle', 'aria-expanded': String(!collapsed), 'aria-controls': id, 'aria-label': 'Toggle issues for ' + name });
+        list.append(el('section', { class: 'page-group', 'data-page-path': path }, el('div', { class: 'page-heading' }, toggle, el('div', { class: 'page-heading-copy' }, el('h3', { class: 'page-title' }, name), el('a', { class: 'page-url', href: c.home + path, onclick: event => { if (groupPath !== pagePath && !event.defaultPrevented && !event.button && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) preserveListNavigation(); } }, pageLabel(path)))), fold));
+      } else if (grouping !== 'page') {
+        const { key, label } = issueDateGroup(issue);
+        if (issue.visibility !== 'private') sharedDateKeys.add(key);
+        if (day !== key) {
+          day = key; rows = el('div', { class: 'date-rows-content' });
+          const id = 'fp-date-rows-' + ++groupIndex, collapsed = collapsedDates.has(key);
+          const fold = el('div', { id, class: 'date-rows', inert: collapsed, 'aria-hidden': String(collapsed), ontransitionend: event => { if (event.target === event.currentTarget) { captureListScroll(); saveView(); queueScrollCues(); } } }, rows);
+          const toggle = button(icon('chevron'), () => setGroupCollapsed('date', key, !collapsedDates.has(key)), { class: 'date-toggle', 'aria-expanded': String(!collapsed), 'aria-controls': id, 'aria-label': 'Toggle issues: ' + label });
+          list.append(el('section', { class: 'date-group', 'data-date-key': key }, el('div', { class: 'date-heading' }, toggle, el('h3', { class: 'date-title' }, label)), fold));
+        }
       }
       rows.append(issueRow(issue));
     }
     if (selected && matchesScope(selected) && !listLoading && !issues.some(issue => issue.id === selected.id)) list.append(el('small', { class: 'outside-filter' }, 'Selected issue outside this list'), issueRow(selected));
     if (total > 50) panelContents.append(el('nav', { class: 'actions pagination', 'aria-label': 'Issue pages' }, button(icon('previous'), () => { listPage--; resetListScroll(); load(); }, { class: 'fp-icon-button', 'aria-label': 'Previous list page', disabled: listPage <= 1 }), el('small', {}, `${listPage} / ${Math.ceil(total / 50)}`), button(icon('next'), () => { listPage++; resetListScroll(); load(); }, { class: 'fp-icon-button', 'aria-label': 'Next list page', disabled: listPage * 50 >= total })));
-    // Hidden/mobile and loading lists have no usable scroll range; retain the saved position until visible.
-    if (stylesReady && !panel.hidden && issues.length) {
-      list.scrollTop = listScroll;
-      list.feedbackpressPositioned = true;
-      if (!listLoading) { listScroll = list.scrollTop; hasListPosition = true; saveView(); }
-    }
+    // Keep the saved range through loading, then restore the same reading row after layout changes.
+    if (issues.length || listLoading) restoreListScroll(list);
     if (filterOpen && focusedStatus) panel.querySelector(`[data-filter-status="${focusedStatus}"]`)?.focus();
     else if (focusedTrigger) panel.querySelector('.status-filter-trigger')?.focus();
     else if (['Issue page view', 'Order issues'].includes(focusedView)) panel.querySelector(`[aria-label="${focusedView}"]`)?.focus({ preventScroll: true });
     else if (searchSelection) { searchField.focus({ preventScroll: true }); searchField.setSelectionRange(...searchSelection); }
   }
-  function setPageCollapsed(path, collapsed) {
-    if (collapsed) collapsedPages.add(path); else collapsedPages.delete(path);
-    for (const group of panel.querySelectorAll('.page-group')) if (group.dataset.pagePath === path) {
-      const rows = group.querySelector('.page-rows');
+  function issueDateGroup(issue) {
+    const field = sort.split('_')[0] + '_at', date = new Date(issue[field] ?? ''), valid = !Number.isNaN(date.valueOf());
+    return { key: field + ':' + (valid ? `${date.getFullYear()}-${date.getMonth() + 1}-${date.getDate()}` : 'unknown'), label: valid ? { created_at: 'Created', updated_at: 'Last edited', completed_at: 'Completed' }[field] + ' on ' + issueDayFormat.format(date) : 'Date unavailable' };
+  }
+  function issueGroupCollapsed(issue) { return grouping === 'page' ? collapsedPages.has(issue.path) : collapsedDates.has(issueDateGroup(issue).key); }
+  function setGroupCollapsed(kind, key, collapsed) {
+    const folds = kind === 'page' ? collapsedPages : collapsedDates;
+    if (collapsed) folds.add(key); else folds.delete(key);
+    for (const group of panel.querySelectorAll('.' + kind + '-group')) if (group.dataset[kind === 'page' ? 'pagePath' : 'dateKey'] === key) {
+      const rows = group.querySelector('.' + kind + '-rows');
       rows.inert = collapsed; rows.setAttribute('aria-hidden', String(collapsed));
-      group.querySelector('.page-toggle').setAttribute('aria-expanded', String(!collapsed));
+      group.querySelector('.' + kind + '-toggle').setAttribute('aria-expanded', String(!collapsed));
     }
     captureListScroll(); saveView(); queueScrollCues();
   }
@@ -1482,7 +1530,7 @@
       if (ticket !== issueRequest || cacheDenied) return false;
       if (issue.path !== pagePath) {
         if (commentId) try { sessionStorage.setItem(commentTargetKey, JSON.stringify({ issueId: id, commentId, at: Date.now() })); } catch (_) {}
-        captureListScroll(); saveView(); location.assign(c.home + issue.path + '#feedbackpress=' + issue.id); return false;
+        preserveListNavigation(); location.assign(c.home + issue.path + '#feedbackpress=' + issue.id); return false;
       }
       if (scroll && issue.target.selector) {
         const scroller = document.scrollingElement, left = scroller.scrollLeft, top = scroller.scrollTop;
@@ -1491,7 +1539,7 @@
         nativeScrollTo.call(scroller, { left, top, behavior: 'instant' });
       }
       if (!countedStatuses.has(issue.id)) countedStatuses.set(issue.id, { status: issue.status, matches: matchesListSearch(issue) });
-      if (scroll && grouping === 'page' && collapsedPages.has(issue.path)) setPageCollapsed(issue.path, false);
+      if (scroll && issueGroupCollapsed(issue)) setGroupCollapsed(grouping === 'page' ? 'page' : 'date', grouping === 'page' ? issue.path : issueDateGroup(issue).key, false);
       if (selected?.id !== issue.id) { finishIssueWindowDrag(true); issueWindowPosition = null; issueWindowSize = null; }
       closeDraft(); cancelPick(); privateNotes.delete(issue.id); selected = issue;
       if (/^[a-f0-9-]{36}$/i.test(issue.id) && location.hash !== '#feedbackpress='+issue.id) history.replaceState(history.state, '', location.pathname+location.search+'#feedbackpress='+issue.id);
@@ -1691,7 +1739,7 @@
   }
   lightbox.addEventListener('cancel', event => { event.preventDefault(); closeLightbox(); });
   lightbox.addEventListener('click', event => { if (event.target === lightbox) { const rect = lightbox.getBoundingClientRect(); if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) closeLightbox(); } });
-  addEventListener('pageshow', () => { pageLeaving = false; });
+  addEventListener('pageshow', () => { pageLeaving = false; listNavigationPending = false; });
   addEventListener('pagehide', () => { pageLeaving = true; stopTextSession(); for(const [node,preview] of textPreviews) restoreTextPreview(node,preview);updateTextHighlights();
     // WebKit can reject a navigation-cancelled fetch just before pagehide; keep its resumable descriptor.
     for (const job of sharedJobs.values()) if (job.error && !job.dismissed && performance.now() - (transportFailures.get(job) ?? -Infinity) < 1000) { delete job.error; storeJob(job).catch(() => {}); }
@@ -2091,7 +2139,7 @@
     const visibilityChange = kind === 'issue' && ['private', 'public'].includes(action);
     if (visibilityChange) { pendingPrivacy.set(id, action === 'private' ? 'private' : 'shared'); paintIssuePrivacy(id, pendingPrivacy.get(id)); }
     if (deletingIssue) deletingIssues.add(issueId);
-    const adjacent = navigationIssues().filter(issue => grouping !== 'page' || !collapsedPages.has(issue.path));
+    const adjacent = navigationIssues().filter(issue => !issueGroupCollapsed(issue));
     const index = adjacent.findIndex(issue => issue.id === issueId), nextTarget = adjacent[index + 1] || adjacent[index - 1];
     return perform(trigger, async () => {
       let result;
@@ -2117,7 +2165,7 @@
       message(action === 'public' ? 'Now public to project reviewers.' : action === 'private' ? 'Now private to your WordPress email.' : 'Deleted from review.');
       if (result?.deleted && pending.keyboard && pending.session === uiSession && shortcutIssueId === issueId && !root.activeElement?.matches('input, textarea, [contenteditable]')) {
         if (!issues.length && total > 0) await load();
-        const next = issues.find(issue => issue.id === nextTarget?.id) || issues.find(issue => grouping !== 'page' || !collapsedPages.has(issue.path));
+        const next = issues.find(issue => issue.id === nextTarget?.id) || issues.find(issue => !issueGroupCollapsed(issue));
         targetIssueShortcuts(next?.id || null);
         const focus = next ? panel.querySelector(`[data-issue="${next.id}"] .issue-open`) : panel.querySelector('[aria-label="Dismiss issues"]');
         focus?.focus({ preventScroll: true }); focus?.scrollIntoView({ block: 'nearest' });
@@ -2931,20 +2979,24 @@
       if (!landmarks.length && f.landmark) landmarks = find(f.landmark.id ? '#' + CSS.escape(f.landmark.id) : f.landmark.tag);
       const text = normalizeTargetText(saved.text);
       const meaningfulText = text.toLowerCase() !== f.tag;
-      const ranked = [];
+      let ranked = [], matchingResources = 0;
       for (const node of candidates) {
         if (node.tagName.toLowerCase() !== f.tag) continue;
         const inLandmark = landmarks.some(parent => parent === node || parent.contains(node));
         const sameId = f.id && node.id === f.id;
-        if (f.landmark && !inLandmark && !sameId) continue;
         const currentText = textOf(node);
         const sameText = meaningfulText && text && text === currentText;
         const relatedText = meaningfulText && text.length >= 20 && currentText.length >= 20 && (text.includes(currentText) || currentText.includes(text));
         const sameResource = (f.href && resourcePath(node.getAttribute('href')) === f.href) || (f.src && resourcePath(node.getAttribute('src')) === f.src);
+        if (sameText && sameResource) matchingResources++;
+        const displaced = f.landmark && !inLandmark && !sameId;
+        if (displaced && !(sameText && sameResource && node.closest('main,header,footer,nav,article,[role="main"]')?.tagName.toLowerCase() === f.landmark.tag)) continue;
         const classScore = Math.min(15, (f.classes || []).filter(value => node.classList.contains(value)).length * 5);
-        const score = 10 + (sameId ? 100 : 0) + (sameText ? 45 : relatedText ? 20 : 0) + (sameResource ? 45 : 0) + classScore + (bySelector.has(node) ? 10 : 0) + (inLandmark ? 25 : f.landmark ? -55 : 0);
-        if (sameId || sameText || relatedText || sameResource) ranked.push({ node, score });
+        const score = 10 + (sameId ? 100 : 0) + (sameText ? 45 : relatedText ? 20 : 0) + (sameResource ? 45 : 0) + classScore + (bySelector.has(node) ? 10 : 0) + (inLandmark ? 25 : f.landmark && !displaced ? -55 : 0);
+        if (sameId || sameText || relatedText || sameResource) ranked.push({ node, score, displaced });
       }
+      // Recover a changed landmark selector only for a unique identity within the same landmark kind.
+      if (matchingResources !== 1) ranked = ranked.filter(candidate => !candidate.displaced);
       ranked.sort((a, b) => b.score - a.score);
       // A selector alone is not identity; duplicate or weak candidates use the saved page point.
       if (ranked[0]?.score >= 55 && (!ranked[1] || ranked[0].score - ranked[1].score >= 15)) return { node: ranked[0].node, approximate: false };
@@ -3031,7 +3083,7 @@
     stopLocate();
     const initial = resolveTarget(issue); if (!initial) { cancelLocate(); return; }
     if (initial.approximate) message('Showing an approximate pin location. Use the screenshot for context, or drag the pin to refine it.');
-    const job = { id: issue.id, styles: locating?.styles || new Map(), positions: new Map(), timer: null, frame: null, until: performance.now() + (document.readyState === 'complete' ? 2500 : 5000) }; locating = job;
+    const job = { id: issue.id, styles: locating?.styles || new Map(), positions: new Map(), warning: initial.approximate ? notice.firstElementChild : null, timer: null, frame: null, until: performance.now() + (document.readyState === 'complete' ? 2500 : 5000) }; locating = job;
     const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280;
     let animating = false, initialFrames = 2;
     const rootScroller = document.scrollingElement || document.documentElement;
@@ -3073,7 +3125,9 @@
         move(node, horizontal ? node.scrollLeft + (point.x - left - node.clientWidth * scaleX / 2) / scaleX : node.scrollLeft,
           vertical ? node.scrollTop + (point.y - top - node.clientHeight * scaleY / 2) / scaleY : node.scrollTop);
       }
-      const point = targetPoint(current, resolved); if (!point || fixed) return;
+      const point = targetPoint(current, resolved);
+      if (point && !resolved.approximate && job.warning && job.warning === notice.firstElementChild) { notice.hidden = true; job.warning = null; positionDraft(); }
+      if (!point || fixed) return;
       const viewport = locateViewport(target, point.x);
       if (stuck && point.y >= viewport.top && point.y <= viewport.bottom) return;
       const left = (window.visualViewport?.offsetLeft || 0) + 12, right = left + (window.visualViewport?.width || innerWidth) - 24;
@@ -3474,7 +3528,7 @@
   if (window.FontFace && document.fonts) {
     try {
       const font = new FontFace('FeedbackPress Inter', `url("${new URL('fonts/InterVariable.woff2', new URL(c.css, document.baseURI)).href}")`, { weight: '100 900', display: 'swap' });
-      document.fonts.add(font); font.load().then(redraw).catch(() => {});
+      document.fonts.add(font); font.load().then(() => { restoreListScroll(); redraw(); }).catch(() => {});
       const noteFont = new FontFace('Pushpin Nunito', `url("${new URL('fonts/NunitoVariable.woff2', new URL(c.css, document.baseURI)).href}")`, { weight: '400 800', display: 'swap' });
       document.fonts.add(noteFont); noteFont.loaded.then(redraw).catch(() => {});
     } catch (_) { /* System sans remains available when a browser cannot load the bundled font. */ }
@@ -3682,7 +3736,7 @@
     if(job.kind==='create'&&!reviewAccess.can_create){message('New client tickets are paused. Your queued draft is kept.');return;}
     if (job.issuePath && job.issuePath !== pagePath) {
       job.restoreRequested = true; await storeJob(job);
-      captureListScroll(); saveView(); location.assign(c.home + job.issuePath + (job.issueId ? '#feedbackpress=' + job.issueId : '')); return;
+      preserveListNavigation(); location.assign(c.home + job.issuePath + (job.issueId ? '#feedbackpress=' + job.issueId : '')); return;
     }
     if (job.kind === 'create') {
       newDraft(job.body.target); draftOperation = job.id;

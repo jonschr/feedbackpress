@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.9 — December 3, 2026
+
+- Group issues by Created, Last edited or Completed date, with collapsible day headings that remember their state across navigation. Changing the order switches to Issues by date; completion ordering automatically includes Done.
+- Preserve the sidebar reading position when opening tickets on other pages, including delayed page, font and attachment layout changes.
+- Combine search, page view, status and ordering controls in one row. Refine the logo and centered open/closed counts, and tighten sticky-note headline typography.
+- Reduce unnecessary approximate-pin warnings when a unique target survives a changed element selector, while retaining conservative handling for ambiguous or missing targets.
+
+No plugin database migration is required. The companion service 0.1.8 is already deployed and keeps pin moves, page-note conversion and reattachment from changing the Last edited timestamp.
+
 ## 0.5.8 — December 3, 2026
 
 - Keep original numbered dots as the default, with optional sticky notes remembered per site through the sidebar's pin/dot control. Retain saved display choices.

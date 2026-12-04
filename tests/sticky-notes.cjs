@@ -73,7 +73,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.evaluate(() => Boolean(window.injected)), false);
     const fills = await page.locator('.sticky-paper').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).backgroundColor));
     assert.notEqual(fills[0], fills[1]); assert.notEqual(fills[1], fills[2]);
-    assert.equal(await note(0).locator('.sticky-title').evaluate(node => getComputedStyle(node).fontSize), '16px');
+    assert.equal(await note(0).locator('.sticky-title').evaluate(node => getComputedStyle(node).fontSize), '15px');
     assert.equal(await note(0).locator('.sticky-title').evaluate(node => getComputedStyle(node).webkitLineClamp), '3');
     assert.equal(await note(0).locator('.sticky-title').evaluate(node => getComputedStyle(node).textAlign), 'center');
     assert.equal(await note(0).locator('.sticky-title').evaluate(node => getComputedStyle(node).textWrap), 'balance');
