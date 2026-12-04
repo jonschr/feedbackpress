@@ -1,3 +1,9 @@
+# Published 0.5.11 — December 4, 2026
+
+Plugin [0.5.11](https://github.com/jonschr/feedbackpress/releases/tag/0.5.11), source `378ce3b43cd8711bbdb1aec1e72e34e27dc30b1f`, adds existing site users to mention suggestions and supports literal `@email@example.com` recipients without prior comments or an account. Companion service 0.1.9 is deployed, passes all 92 production-based Linux checks, and has the refreshed notification functions. Existing table/media/configuration hashes are preserved. The unrelated standalone-client work is excluded.
+
+All 154 ZIP files match committed source; ZIP SHA256 `ccd88c476d33113bf90cf6ebe1fe1d49652ab4cff3bf3c4ac4cc1de0a71e61fd`. Draft and anonymous public downloads match; assets were public/verified before the canonical updater advanced. Desktop/touch mention, comment-edit and write-queue fixtures, isolated PHP recipient validation, PHP 8.1/JS syntax, WordPress.Security and native normal/update-AJAX updater checks pass. The canonical feed and native Main Dev/Harrison checks offer the verified release; both source links load runtime 0.5.11. No real test email was sent. Private release/deployment receipts: `~/Library/Application Support/FeedbackPress/private/mention-release-20261204`.
+
 # 0.5.11 release validation — December 4, 2026
 
 Desktop and touch mention fixtures pass, including keyboard/ranges, retry/draft restoration, private exclusion and narrow-screen positioning. Isolated PHP recipient tests verify server-resolved site users, stripping forged browser recipient fields and mention limits. The development service passes all 93 Linux tests with captured mail, including first-time email/site recipients in both notification modes, retry deduplication and opt-out. The production-branch service candidate is validated separately before activation. No real test email is sent.
