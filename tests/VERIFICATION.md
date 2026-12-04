@@ -1,8 +1,12 @@
-# Unreleased — ticket access after page removal, December 4, 2026
+# Published 0.5.13 — ticket access after page removal, December 4, 2026
 
-Shared ticket links now use the site root instead of the original page URL. A directly linked ticket can open on a different page after a redirect without navigating back in a loop. Target resolution is limited to the original page; ticket data, notes and access checks remain independent of that page.
+[FeedbackPress 0.5.13](https://github.com/jonschr/feedbackpress/releases/tag/0.5.13), tagged source `735063f`, is published. All 154 installable files match committed source; uploaded draft and anonymous public ZIP/manifest/checksum assets match byte for byte. ZIP SHA256: `dc09a8c9dc9d1ad0c265bae8240f93b9d89dbebd49e5532cd74aea7d0caf553e`. Public downloads passed before advancing the canonical update feed.
 
-Passed `unavailable-pages.cjs`, `issue-review-links.cjs`, `query-navigation.cjs`, `navigation-continuity.cjs`, `anchor-fingerprint.cjs`, and native WordPress `agent-ticket-links.php`. Browser fixtures intercept all HTTP; the unavailable-page fixture covers root links without visiting deleted/redirected pages, simulated legacy/sidebar redirects, private notes and reload. PHP service calls are intercepted. JS/PHP syntax and diff whitespace checks passed. No release or Phillips Foundation plugin installation performed.
+Shared ticket links use the site root instead of the original page URL. A directly linked ticket stays open after a redirect, with target resolution limited to the original page. Passed `unavailable-pages.cjs`, `issue-review-links.cjs`, `query-navigation.cjs`, `navigation-continuity.cjs`, `anchor-fingerprint.cjs`, native `agent-ticket-links.php`, updater normal/AJAX boot, PHP/JS syntax and WordPress.Security. Browser/service fixtures intercept their traffic; unavailable-page cases include simulated legacy/sidebar redirects, private notes and reload.
+
+Installed the verified ZIP on Phillips Foundation's remote review site (`phillipsfoundation-dev.sitedistrict.com`) through its authenticated WordPress plugin upload/replace flow, and on its local Cove copy using WP-CLI. Remote ticket 9 opens from the site root with the existing conversation/private note; served `review.js` matches the release SHA256. All 154 local plugin files match and the plugin remains active. A new incognito shared-link check stopped at SiteDistrict's human-verification challenge before WordPress; guest acceptance on that host is unverified. No feedback writes, service deployment or database migration were performed. Prior 0.5.12 public assets and a private local plugin backup provide code rollback.
+
+Private receipts: `~/Library/Application Support/FeedbackPress/private/release-0.5.13-20261204T224250Z`.
 
 # Published 0.5.11 — December 4, 2026
 
