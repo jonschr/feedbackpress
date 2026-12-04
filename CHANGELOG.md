@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.10 — December 4, 2026
+
+- When the service cannot be reached, suggest checking for a FeedbackPress plugin update while retaining unsaved work and the option to retry.
+
 ## 0.5.9 — December 3, 2026
 
 - Group issues by Created, Last edited or Completed date, with collapsible day headings that remember their state across navigation. Changing the order switches to Issues by date; completion ordering automatically includes Done.

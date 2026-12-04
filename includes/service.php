@@ -141,7 +141,7 @@ final class Service {
         $r = wp_remote_request($url, ['method' => $method, 'timeout' => $uploadMime !== null ? 60 : 25, 'redirection' => 0, 'sslverify' => true, 'user-agent' => 'FeedbackPress/' . VERSION . '; WordPress gateway', 'headers' => $headers, 'body' => $body === null ? null : ($method === 'PUT' ? $body : wp_json_encode($body)), 'limit_response_size' => 20 * 1024 * 1024]);
         $status = is_wp_error($r) ? 0 : wp_remote_retrieve_response_code($r);
         Log::add(['operation' => $method, 'status' => $status, 'ms' => (int) ((microtime(true) - $start) * 1000), 'error' => is_wp_error($r) ? 'connection_failed' : '', 'transport' => is_wp_error($r) && preg_match('/cURL error (\d{1,3})\b/', $r->get_error_message(), $match) ? 'curl_' . $match[1] : '']);
-        if (is_wp_error($r)) throw new \RuntimeException('Cannot reach the FeedbackPress service. Your unsaved changes are still here; try again.', 503);
+        if (is_wp_error($r)) throw new \RuntimeException('Cannot reach the FeedbackPress service. Ask the site administrator to check for a FeedbackPress plugin update, then try again. Your unsaved changes are still here.', 503);
         $bytes = wp_remote_retrieve_body($r);
         if ($status < 200 || $status >= 300) {
             $data = json_decode($bytes, true); $code = $data['error'] ?? 'service_error';
