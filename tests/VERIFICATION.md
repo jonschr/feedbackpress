@@ -1,3 +1,9 @@
+# Published 0.5.10 — December 4, 2026
+
+[FeedbackPress 0.5.10](https://github.com/jonschr/feedbackpress/releases/tag/0.5.10) tags source `bf0ba2f9193d6a145e3f0e64dabf60eb20a64d52`. The connection error now advises the site administrator to check for a plugin update, retaining unsaved-work reassurance, retry guidance and HTTP 503 behavior. A simulated DNS failure passes without real HTTP or stored-data writes. PHP 8.1 syntax, WordPress.Security PHPCS and native normal/update-AJAX updater checks pass. This copy-only change did not require a browser-suite rerun.
+
+All 154 ZIP files match committed source; ZIP SHA256 `48b3d818b302f574d31e7ba96e57926be004e264b9d83242010ae240d415497d`. All three draft and anonymous public ZIP/manifest/checksum downloads match byte for byte; public downloads return HTTP 200 without observed throttling. Main advanced only after public assets passed. The canonical feed and native Main Dev/Harrison checks return the verified 0.5.10 release, and both source links retain runtime 0.5.10. No service-domain change, hosted deployment, credential/data migration or packaged-site replacement occurred. Private receipts: `~/Library/Application Support/FeedbackPress/private/release-0.5.10-20261204T065620Z`.
+
 # Published 0.5.9 — December 3, 2026
 
 [FeedbackPress 0.5.9](https://github.com/jonschr/feedbackpress/releases/tag/0.5.9) tags source `020840810d9743080cc1e06081394df3a38633a7`. All 154 installable ZIP files match committed source. ZIP SHA256: `288838ff43bec7448d47e2018fb731e8450e3ef4552615d9b9115ee30b7a0872`. Draft downloads and all three anonymous public ZIP/manifest/checksum downloads match byte for byte. Public assets return HTTP 200; only after those checks was main advanced to the 0.5.9 updater metadata. The canonical feed returns the verified 0.5.9 ZIP URL, and native WordPress checks on Main Dev and Harrison read that live feed successfully. No throttling was observed.
