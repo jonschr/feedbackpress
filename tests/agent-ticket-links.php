@@ -26,7 +26,7 @@ $native = array_values(array_filter($people->get_data()['users'], fn($user) => $
 $check(count($native) === 1 && $native[0]['email'] === $admin->user_email && $native[0]['name'] === $admin->display_name && count($calls) === 0);
 $request = new WP_REST_Request('GET', '/feedbackpress/v1/issues/' . $id . '/review-link');
 $response = rest_do_request($request); $check($response->get_status() === 200); $link = $response->get_data()['url'];
-$check(str_starts_with($link, 'https://review.example.com' . $path . '#fp-review='));
+$check(str_starts_with($link, 'https://review.example.com/#fp-review='));
 parse_str(wp_parse_url($link, PHP_URL_FRAGMENT), $fragment); $check($fragment['fp-return'] === 'feedbackpress=' . $id);
 $ability = wp_get_ability('feedbackpress/ticket-link'); $check($ability instanceof WP_Ability);
 $check($ability->execute(['issue_id' => $id])['url'] === $link);
@@ -44,4 +44,4 @@ $before = count($calls); $mode = 'disabled'; $check(rest_do_request($request)->g
 $mode = 'everyone'; wp_set_current_user(0); $check(rest_do_request($reviewers)->get_status() === 403 && count($calls) === $before); $check(rest_do_request($invite)->get_status() === 403 && rest_do_request($request)->get_status() === 403 && is_wp_error($ability->execute(['issue_id' => $id])) && count($calls) === $before);
 wp_set_current_user($admin->ID);
 $guide = FeedbackPress\Agent::guidance(); $check(str_contains($guide['ticket_references'], 'chat with the user') && isset($guide['interfaces']['cli']['ticket_link']));
-echo "PASS native REST/MCP/CLI direct ticket magic links, query/path preservation, fresh issue reads, private/disabled/guest denial agent chat guidance and administrator-only invitation actor/project/key boundaries. No actual HTTP, feedback or account changes.\n";
+echo "PASS native REST/MCP/CLI direct ticket magic links, page-independent access, fresh issue reads, private/disabled/guest denial agent chat guidance and administrator-only invitation actor/project/key boundaries. No actual HTTP, feedback or account changes.\n";

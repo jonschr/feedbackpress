@@ -1,3 +1,9 @@
+# Unreleased — ticket access after page removal, December 4, 2026
+
+Shared ticket links now use the site root instead of the original page URL. A directly linked ticket can open on a different page after a redirect without navigating back in a loop. Target resolution is limited to the original page; ticket data, notes and access checks remain independent of that page.
+
+Passed `unavailable-pages.cjs`, `issue-review-links.cjs`, `query-navigation.cjs`, `navigation-continuity.cjs`, `anchor-fingerprint.cjs`, and native WordPress `agent-ticket-links.php`. Browser fixtures intercept all HTTP; the unavailable-page fixture covers root links without visiting deleted/redirected pages, simulated legacy/sidebar redirects, private notes and reload. PHP service calls are intercepted. JS/PHP syntax and diff whitespace checks passed. No release or Phillips Foundation plugin installation performed.
+
 # Published 0.5.11 — December 4, 2026
 
 Plugin [0.5.11](https://github.com/jonschr/feedbackpress/releases/tag/0.5.11), source `378ce3b43cd8711bbdb1aec1e72e34e27dc30b1f`, adds existing site users to mention suggestions and supports literal `@email@example.com` recipients without prior comments or an account. Companion service 0.1.9 is deployed, passes all 92 production-based Linux checks, and has the refreshed notification functions. Existing table/media/configuration hashes are preserved. The unrelated standalone-client work is excluded.

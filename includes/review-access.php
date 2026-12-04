@@ -76,7 +76,8 @@ final class ReviewAccess {
         if (($issue['visibility'] ?? 'shared') === 'private') throw new \RuntimeException('Private issues cannot be shared with a magic link.', 403);
         $path = $issue['path']; $link = self::link()['url'];
         if (!str_starts_with($path, '/') || str_starts_with($path, '//') || str_contains($path, '#') || !str_contains($link, '/#fp-review=')) throw new \RuntimeException('Could not create a link for this issue.', 409);
-        return ['url' => strstr($link, '/#fp-review=', true) . $path . '#' . wp_parse_url($link, PHP_URL_FRAGMENT) . '&fp-return=' . rawurlencode('feedbackpress=' . $id)];
+        // Ticket access must not depend on the original page still being available.
+        return ['url' => $link . '&fp-return=' . rawurlencode('feedbackpress=' . $id)];
     }
     private static function cookies(string $token, int $expires): void {
         $path = rtrim((string) wp_parse_url(home_url(), PHP_URL_PATH), '/') . '/';

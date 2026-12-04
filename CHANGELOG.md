@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Open shared ticket links from the site root so deleted or redirected source pages do not block the conversation.
+- Keep directly linked tickets open after a page redirect instead of sending reviewers back to the original URL; locate page elements only on the ticket’s original page.
+
 ## 0.5.12 — December 4, 2026
 
 - Separate the shared review interface from its WordPress network adapter as groundwork for future standalone clients.

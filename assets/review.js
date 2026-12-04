@@ -1536,11 +1536,12 @@
     const cached = issueCache.get(id)?.issue || issues.find(issue => issue.id === id) || pageIssues.find(issue => issue.id === id);
     const display = issue => {
       if (ticket !== issueRequest || cacheDenied) return false;
-      if (issue.path !== pagePath) {
+      // Direct links also arrive here after the original page redirects.
+      if (issue.path !== pagePath && location.hash !== '#feedbackpress=' + issue.id) {
         if (commentId) try { sessionStorage.setItem(commentTargetKey, JSON.stringify({ issueId: id, commentId, at: Date.now() })); } catch (_) {}
         preserveListNavigation(); location.assign(c.home + issue.path + '#feedbackpress=' + issue.id); return false;
       }
-      if (scroll && issue.target.selector) {
+      if (scroll && issue.path === pagePath && issue.target.selector) {
         const scroller = document.scrollingElement, left = scroller.scrollLeft, top = scroller.scrollTop;
         locating ||= { styles: new Map(), timer: null, frame: null };
         ownScroll(locating, document.documentElement); ownScroll(locating, document.body); ownScroll(locating, scroller);
@@ -1555,7 +1556,7 @@
       if (scroll) open = true;
       if (panel.hidden !== (!open || innerWidth < 900)) panel.hidden = !open || innerWidth < 900;
       viewButton.setAttribute('aria-expanded', String(open)); renderSelection(); renderIssue(); loadNotes(issue.id); activity();
-      if (scroll && issue.target.selector) locate(issue);
+      if (scroll && issue.path === pagePath && issue.target.selector) locate(issue);
       if (issueWindowDocked) { dockHoldPoint = { x: -1, y: -1, entered: issuePopup.matches(':hover') }; issuePopup.setAttribute('data-dock-held', ''); }
       if (scroll && !keepPosition && !panel.hidden) { panel.querySelector(`[data-issue="${issue.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); captureListScroll(); saveView(); }
       return true;
@@ -2065,9 +2066,8 @@
   async function copyIssueReviewLink(issue, trigger) {
     await perform(trigger, async () => {
       const data = await (await api('admin/review-link')).json();
-      const link = new URL(data.url), target = new URL(link.origin + link.pathname.replace(/\/$/, '') + issue.path);
+      const link = new URL(data.url);
       if (!publicSharingLink(link)) throw new Error('Could not create a review link for this site.');
-      link.pathname = target.pathname; link.search = target.search;
       const hash = new URLSearchParams(link.hash.slice(1)); hash.set('fp-return', 'feedbackpress=' + issue.id); link.hash = hash.toString();
       try { await navigator.clipboard.writeText(link.href); message('Magic link copied.'); }
       catch (_) {
@@ -2959,6 +2959,7 @@
   let queryEpoch = -1;
   const targetQueries = new Map(), targetTexts = new WeakMap();
   function resolveTarget(issue) {
+    if (issue.path !== pagePath) return null;
     const saved = issue.target, cached = targetResolutions.get(saved);
     if (cached?.epoch === targetEpoch && (!cached.value?.node || cached.value.node.isConnected)) return cached.value;
     const value = resolveTargetUncached(issue); targetResolutions.set(saved, { epoch: targetEpoch, value }); return value;

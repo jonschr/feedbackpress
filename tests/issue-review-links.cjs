@@ -30,13 +30,13 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
      let value;
      if(state==='clipboard-denied'){const field=page.getByRole('textbox',{name:'Magic link for issue 7',exact:true});await field.waitFor();assert.equal(await field.getAttribute('readonly'),'');value=await field.inputValue();}
      else{await page.waitForFunction(()=>window.copiedLink);value=await page.evaluate(()=>copiedLink);}
-     const link=new URL(value),hash=new URLSearchParams(link.hash.slice(1));assert.equal(link.origin,new URL(shared).origin);assert.equal(link.pathname,'/site/about/');assert.equal(link.search,'?x=a%20b&x=c');assert.equal(hash.get('fp-review'),grant);assert.equal(hash.get('fp-return'),'feedbackpress='+id);
+     const link=new URL(value),hash=new URLSearchParams(link.hash.slice(1));assert.equal(link.origin,new URL(shared).origin);assert.equal(link.pathname,'/site/');assert.equal(link.search,'');assert.equal(hash.get('fp-review'),grant);assert.equal(hash.get('fp-return'),'feedbackpress='+id);
      const row=page.locator('.issue-row').first();await row.hover();await row.getByRole('button',{name:'Actions for issue',exact:true}).click();await page.locator('.note-actions:popover-open').getByRole('button',{name:'Copy magic link',exact:true}).waitFor();
     }
     assert.equal(requests,1);
    }
    assert.deepEqual(errors,[]);await context.close();
   }
-  console.log('PASS admin card/sidebar issue magic links, subdirectory/query/issue targeting, other-author copy-only actions, private/nonadmin exclusion, denied endpoint and clipboard fallback. No real grant copied.');
+  console.log('PASS admin card/sidebar issue magic links, subdirectory/site-root/issue targeting, other-author copy-only actions, private/nonadmin exclusion, denied endpoint and clipboard fallback. No real grant copied.');
  }finally{await browser.close()}
 })().catch(error=>{console.error(error);process.exitCode=1});
