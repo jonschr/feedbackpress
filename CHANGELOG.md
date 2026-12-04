@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.5.8 — December 3, 2026
 
 - Keep original numbered dots as the default, with optional sticky notes remembered per site through the sidebar's pin/dot control. Retain saved display choices.
 - Add sticky-note paper motion, pushpin artwork and placement animation, author/commenter identities, private-note indicators, and the compact sidebar logo and presentation controls.
