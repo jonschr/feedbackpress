@@ -53,4 +53,4 @@ After a single-site administrator activates an unconfigured FeedbackPress instal
 
 ## Attachments
 
-Attachments support images, PDF, XLSX/CSV/TSV/ODS/XLS, DOCX and PPTX, up to 15 MiB each, with 60-day retention. Images are processed within 3000 pixels; document previews show bounded text while Download retains the complete original. See [attachment formats and previews](USAGE.md#attachments) before uploading encrypted, macro-enabled or complex legacy files.
+Attachments support images, PDF, XLSX/CSV/TSV/ODS/XLS, DOCX and PPTX, up to 15 MiB each, with 60-day retention. Images are processed within 2500 pixels; document previews show bounded text while Download retains the complete original. See [attachment formats and previews](USAGE.md#attachments) before uploading encrypted, macro-enabled or complex legacy files.

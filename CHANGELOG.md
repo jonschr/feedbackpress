@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.12 — December 4, 2026
+
+- Separate the shared review interface from its WordPress network adapter as groundwork for future standalone clients.
+- Preserve existing WordPress authentication, guest review links, direct-email mentions, private notes and queued saves. No setup or database migration is required.
+- Standalone script and dashboard access remain disabled.
+
 ## 0.5.11 — December 4, 2026
 
 - Mention existing WordPress site users before their first comment.
