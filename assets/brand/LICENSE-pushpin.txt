@@ -1,0 +1,9 @@
+Pushpin artwork by randoogle
+Source: https://openclipart.org/detail/16491/pushpin
+Original SVG: https://openclipart.org/download/16491
+License: CC0 / public domain
+License details: https://openclipart.org/share
+
+Adapted inline in assets/review.js. Original vector geometry and shading are
+retained; colored gradient stops use the existing status palette. Editor
+metadata is removed and gradient IDs are unique per marker.

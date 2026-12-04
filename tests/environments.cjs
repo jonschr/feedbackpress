@@ -1,3 +1,4 @@
+const { presentationChoice } = require('./presentation.cjs');
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
  const base='https://feedbackpress.test',home=base+'/site',grant='11111111-1111-4111-8111-111111111111.'+'a'.repeat(43);
@@ -42,7 +43,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   if(['owner','mobile','dark'].includes(variant)){
    await page.goto(home+'/another-page/');await switcher.waitFor();
    await switcher.getByRole('link',{name:'live.example.test',exact:true}).waitFor();assert.equal(await summary.getAttribute('aria-expanded'),'true');
-   if(variant!=='mobile')await page.getByRole('radio',{name:'Left',exact:true}).check();assert.equal(await switcher.isVisible(),true);
+   if(variant!=='mobile')await presentationChoice(page, 'Left').check();assert.equal(await switcher.isVisible(),true);
    await switcher.getByRole('button',{name:'Close environments',exact:true}).click();assert.equal(await switcher.isVisible(),false);
    await page.goto(home+'/third-page/');await summary.waitFor();assert.equal(await switcher.isVisible(),false);
    await summary.click();await switcher.getByRole('link',{name:'live.example.test',exact:true}).waitFor();

@@ -57,7 +57,15 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     await title.fill('Cancelled after focus drift'); await popup.getByRole('textbox', { name: 'Reply', exact: true }).focus(); await page.keyboard.press('Escape');
     assert.equal(await editor().count(), 0); assert.equal(await popup.isVisible(), true); assert.equal(issue.title, 'Original title'); assert.equal(writes.length, 0); assert.equal(await page.getByRole('complementary', { name: 'Issues', exact: true }).isVisible(), true);
     await original.locator('.issue-title').dblclick(); await title.click(); assert.equal(await editor().count(), 1);
-    await page.mouse.click(200, 800); assert.equal(await editor().count(), 1, 'Outside the ticket must not save');
+    await title.fill('Unsubmitted title draft');
+    await page.mouse.click(200, 800, { button: 'right' }); assert.equal(await popup.isVisible(), true, 'Right-click must leave the issue open');
+    await page.evaluate(() => { const button = document.createElement('button'); button.textContent = 'Page action'; button.style.cssText = 'position:fixed;top:12px;left:12px'; button.onpointerdown = event => event.stopPropagation(); button.onclick = () => { window.pageActionClicked = true; }; document.body.append(button); });
+    await page.getByRole('button', { name: 'Page action', exact: true }).click(); assert.equal(await popup.isVisible(), false, 'Clicking the page dismisses the issue'); assert.equal(writes.length, 0, 'Dismissal must not save an edit');
+    assert.equal(await page.evaluate(() => window.pageActionClicked), true, 'The underlying page action must still run');
+    assert.equal(await page.getByRole('complementary', { name: 'Issues', exact: true }).isVisible(), true);
+    await page.locator(`[data-issue="${id}"] .issue-open`).click(); await title.waitFor();
+    assert.equal(await title.inputValue(), 'Unsubmitted title draft', 'Reopening retains the unsaved inline edit');
+    assert.equal(await popup.getByRole('textbox', { name: 'Reply', exact: true }).inputValue(), 'Unsent reply stays here');
     await title.press('Escape'); assert.equal(writes.length, 0);
     await original.locator('.issue-title').dblclick(); await original.locator('p.comment').click({ position: { x: 30, y: 8 } });
     assert.equal(await editor().count(), 0); assert.equal(writes.length, 0, 'Unchanged field must not write');

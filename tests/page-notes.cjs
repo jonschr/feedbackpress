@@ -1,3 +1,4 @@
+const { presentationChoice } = require('./presentation.cjs');
 // Synthetic page and intercepted gateway; no live content writes.
 const { chromium } = require('playwright'), fs = require('node:fs'), assert = require('node:assert/strict');
 (async () => {
@@ -10,6 +11,7 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     let writes = 0, fail = false, hold, release, next = 5;
     await context.route(base + '/**', async route => {
       const req = route.request(), url = new URL(req.url()), path = url.pathname;
+      if (path.endsWith('/brand/pushpin-logo.png')) return route.fulfill({ contentType: 'image/png', body: fs.readFileSync('assets/brand/pushpin-logo.png') });
       if (path.endsWith('.css')) return route.fulfill({ contentType: 'text/css', body: fs.readFileSync('assets/review.css', 'utf8') });
       if (path.endsWith('.woff2')) return route.fulfill({ contentType: 'font/woff2', body: fs.readFileSync('assets/fonts/InterVariable.woff2') });
       if (path.startsWith('/api/')) {
@@ -35,22 +37,27 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     await page.goto(base);
     const rail = page.locator('.page-notes'), drop = page.getByRole('button', { name: 'Add page note', exact: true }), popup = page.getByRole('region', { name: 'Issue details', exact: true });
     const pin = n => page.locator(`[data-pin-issue="${id(n)}"]`);
-    const order = () => page.locator('.page-note-pins .pin').evaluateAll(nodes => nodes.map(node => node.textContent));
+    const order = () => page.locator('.page-note-pins .pin').evaluateAll(nodes => nodes.map(node => node.querySelector('.pin-number').textContent));
     await pin(2).waitFor(); assert.equal(await drop.isVisible(), false); assert.deepEqual(await order(), ['2', '3']); assert.equal(await pin(4).count(), 0);
     const initialStack = await rail.boundingBox(); assert.ok(Math.abs(initialStack.y + initialStack.height / 2 - 450) < 1);
-    const center = async locator => { const r = await locator.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+    const center = async locator => { const badge = locator.locator('.pin-number'); const r = await (await badge.count() ? badge : locator).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
     const clearControls = async () => {
       if (!await popup.isVisible()) return;
       const card = await popup.boundingBox();
-      for (const control of [rail, drop]) {
-        if (!await control.isVisible()) continue;
-        const rect = await control.boundingBox();
-        assert.ok(card.x + card.width <= rect.x || card.x >= rect.x + rect.width || card.y + card.height <= rect.y || card.y >= rect.y + rect.height, 'Open ticket must leave page-note controls clear');
+      const visibleNotes = await rail.locator('.pin').evaluateAll(nodes => nodes.map(note => {
+        const rect = (note.classList.contains('is-expanded') ? note.querySelector('.pin-number') : note).getBoundingClientRect();
+        const clip = note.parentElement.getBoundingClientRect();
+        return { x: Math.max(rect.left, clip.left), y: Math.max(rect.top, clip.top), right: Math.min(rect.right, clip.right), bottom: Math.min(rect.bottom, clip.bottom) };
+      }));
+      const controls = visibleNotes.filter(rect => rect.right > rect.x && rect.bottom > rect.y).map(rect => ({ ...rect, width: rect.right - rect.x, height: rect.bottom - rect.y }));
+      if (await drop.isVisible()) controls.push(await drop.boundingBox());
+      for (const rect of controls) {
+        assert.ok(card.x + card.width <= rect.x || card.x >= rect.x + rect.width || card.y + card.height <= rect.y || card.y >= rect.y + rect.height, `Open ticket must leave page-note controls clear: ${JSON.stringify({ card, rect })}`);
       }
     };
     const drag = async (locator, destination, cancel = false) => {
       const p = await center(locator); await page.mouse.move(p.x, p.y); await page.mouse.down();
-      if (destination === 'page') { await page.mouse.move(p.x + 12, p.y + 12, { steps: 2 }); await drop.waitFor(); const stack = await rail.boundingBox(), zone = await drop.boundingBox(); if (stack) assert.ok(zone.x >= stack.x + stack.width + 10); destination = await center(drop); }
+      if (destination === 'page') { await page.mouse.move(p.x + 12, p.y + 12, { steps: 2 }); await drop.waitFor(); const stack = await rail.boundingBox(), zone = await drop.boundingBox(); if (stack) { assert.ok(zone.y >= stack.y + stack.height + 10); assert.ok(Math.abs(zone.x - stack.x) < 1); } destination = await center(drop); }
       await page.mouse.move(destination.x, destination.y, { steps: 12 });
       await clearControls();
       const dragged = await center(locator); assert.ok(Math.abs(dragged.x - destination.x) < 2 && Math.abs(dragged.y - destination.y) < 2, 'Dragged marker must follow the pointer');
@@ -59,21 +66,26 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
       await page.waitForTimeout(550); // Let the existing post-drag click suppression expire.
     };
     await page.getByRole('button', { name: 'View issues', exact: true }).click();
-    await page.getByRole('radio', { name: 'Overlay page', exact: true }).check();
+    await presentationChoice(page, 'Overlay page').check();
     await page.keyboard.press('Escape');
     const oldY = (await pin(2).boundingBox()).y;
     await page.evaluate(() => scrollTo(0, 600)); assert.equal((await pin(2).boundingBox()).y, oldY);
-    await pin(2).click(); await popup.waitFor(); await clearControls(); assert.equal(await page.evaluate(() => scrollY), 600);
-    await page.keyboard.press('Escape'); await page.evaluate(() => scrollTo(0, 0));
+    const pageAnchors = async () => page.locator('.page-note-pins .pin-number').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
+    const beforeOpen = await pageAnchors();
+    await pin(2).locator('.pin-number').click(); await popup.waitFor(); await clearControls(); assert.equal(await page.evaluate(() => scrollY), 600);
+    assert.deepEqual(await pageAnchors(), beforeOpen, 'Opening a page note must not move its pin or neighboring pins');
+    await pin(2).locator('.pin-number').click(); await popup.waitFor();
+    await page.keyboard.press('Escape'); await page.evaluate(async () => { scrollTo(0, 0); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
     await drag(pin(1), 'page', true); assert.equal(writes, 0); assert.equal(await pin(1).getAttribute('class').then(c => c.includes('page-note-pin')), false);
     fail = true; await drag(pin(1), 'page');
     await page.getByText('Try again', { exact: true }).waitFor(); assert.equal(items[0].target.selector, '#target');
-    await pin(1).click(); await popup.waitFor(); await clearControls();
+    await pin(1).locator('.pin-number').click(); await popup.waitFor(); await clearControls();
     fail = false; hold = new Promise(resolve => { release = resolve; });
-    await drag(pin(1), 'page'); assert.equal(await drop.getAttribute('data-over'), '');
-    release(); hold = null; await page.locator('.page-note-pins').locator(`[data-pin-issue="${id(1)}"]`).waitFor();
+    await drag(pin(1), 'page'); assert.equal(await pin(1).getAttribute('class').then(c => c.includes('is-dragging')), false);
+    const targetSaved = page.waitForResponse(response => response.url().endsWith('/target') && response.ok());
+    release(); hold = null; await targetSaved; await page.locator('.page-note-pins').locator(`[data-pin-issue="${id(1)}"]`).waitFor();
     assert.deepEqual(await order(), ['1', '2', '3']); assert.equal(items[0].target.selector, '');
-    await pin(1).click(); await popup.waitFor(); assert.equal(await popup.getByText('Note 1', { exact: true }).count(), 1);
+    await pin(1).locator('.pin-number').click(); await popup.waitFor(); assert.equal(await popup.getByText('Note 1', { exact: true }).count(), 1);
     await clearControls();
     await drag(pin(1), { x: 400, y: 340 }); await page.locator('.pins').locator(`[data-pin-issue="${id(1)}"]`).waitFor();
     assert.equal(items[0].target.selector, '#target'); assert.equal(await popup.isVisible(), true); await clearControls();
@@ -83,7 +95,8 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     assert.equal(items[0].body, 'Note 1'); assert.equal(items[0].author, 'Client'); assert.equal(items[0].path, '/');
     await page.keyboard.press('Escape');
     assert.equal(await drop.isVisible(), false); await page.keyboard.press('c'); await drop.waitFor();
-    const zone = await drop.boundingBox(); assert.ok(Math.abs(zone.y + zone.height / 2 - 450) < 1); assert.ok(zone.width >= 200 && zone.height >= 150); const stack = await rail.boundingBox(); assert.ok(zone.x >= stack.x + stack.width + 10); assert.ok(Math.abs(stack.y + stack.height / 2 - 450) < 1);
+    const zone = await drop.boundingBox(); assert.ok(zone.width >= 200 && zone.height >= 150); const stack = await rail.boundingBox(); assert.ok(zone.y >= stack.y + stack.height + 10); assert.ok(Math.abs(zone.x - stack.x) < 1); assert.ok(zone.y + zone.height <= 888);
+    await page.screenshot({ path: '/tmp/feedbackpress-page-note-drop-desktop.png' });
     assert.equal(await drop.locator('.page-note-plus').count(), 1); assert.equal(await drop.locator('.page-note-label').textContent(), 'Add page note'); assert.equal(await drop.evaluate(node => getComputedStyle(node).textTransform), 'uppercase');
     const plusBox = await drop.locator('.page-note-plus').boundingBox(), labelBox = await drop.locator('.page-note-label').boundingBox();
     assert.ok(plusBox.y + plusBox.height <= labelBox.y); assert.ok(Math.abs(plusBox.x + plusBox.width / 2 - labelBox.x - labelBox.width / 2) < 1);
@@ -97,7 +110,7 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
       assert.equal(await drop.locator(part).evaluate(node => getComputedStyle(node).cursor), 'pointer');
     }
     assert.equal(await drop.evaluate(node => getComputedStyle(node).userSelect), 'none');
-    await page.mouse.move(700, 600); const roundCursor = await page.locator('#target').evaluate(node => getComputedStyle(node).cursor); assert.ok(!decodeURIComponent(roundCursor).includes('<rect'));
+    await page.mouse.move(700, 600); const pinCursor = await page.locator('#target').evaluate(node => getComputedStyle(node).cursor); assert.ok(decodeURIComponent(pinCursor).includes('data-placement-part=\"needle\"'));
     await drop.hover(); assert.equal(await page.locator('.highlight').isVisible(), false);
      assert.equal(await drop.evaluate(node => node.tagName), 'DIV');
     await page.waitForFunction(() => document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.page-note-drop').dataset.contrast === 'dark');
@@ -132,8 +145,8 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     await pin(2).waitFor({ state: 'detached' });
     await page.keyboard.press('Escape'); await page.getByRole('button', { name: 'View issues', exact: true }).click();
     const panel = page.getByRole('complementary', { name: 'Issues', exact: true });
-    await panel.getByRole('radio', { name: 'Left', exact: true }).check(); assert.ok((await rail.boundingBox()).x >= 400);
-    await panel.getByRole('radio', { name: 'Overlay page', exact: true }).check(); assert.ok((await rail.boundingBox()).x >= 400);
+    await presentationChoice(panel, 'Left').check(); assert.ok((await rail.boundingBox()).x >= 400);
+    await presentationChoice(panel, 'Overlay page').check(); assert.ok((await rail.boundingBox()).x >= 400);
     await page.screenshot({ path: '/tmp/feedbackpress-page-notes-desktop.png' });
     await page.keyboard.press('Escape');
     for (const width of [390, 320]) {
@@ -142,25 +155,39 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     }
     items[2].activity = Array.from({ length: 6 }, (_, n) => ({ id: 'long-reply-' + n, kind: 'reply', created_at: '2026-11-20T12:00:00Z', payload: { author: 'Client', body: 'Long conversation item ' + n + ': ' + 'Additional detail. '.repeat(12) } }));
     items[2].revision++;
-    await pin(3).click(); await popup.getByText(/^Long conversation item 5:/).waitFor(); await clearControls();
-    assert.ok((await popup.boundingBox()).height < 360, 'Long mobile conversation must fit above the page-note controls');
+    const beforeMobileOpen = await pageAnchors();
+    await pin(3).locator('.pin-number').click(); await popup.getByText(/^Long conversation item 5:/).waitFor();
+    assert.deepEqual(await pageAnchors(), beforeMobileOpen, 'A long mobile conversation must not shift the note stack');
+    const mobileCard = await popup.boundingBox(), selectedPin = await pin(3).locator('.pin-number').boundingBox();
+    assert.ok(mobileCard.y + mobileCard.height <= selectedPin.y || mobileCard.y >= selectedPin.y + selectedPin.height, 'A full mobile stack may be overlapped, but its selected pin must stay clear');
+    assert.ok(mobileCard.height < 500, 'Long mobile conversation must fit beside its stationary pin');
     await page.screenshot({ path: '/tmp/feedbackpress-page-notes-open-320.png' });
     await page.keyboard.press('Escape');
-    await page.keyboard.press('c'); await drop.waitFor(); const mobileZone = await drop.boundingBox(); assert.ok(Math.abs(mobileZone.y + mobileZone.height / 2 - 422) < 1); const mobileStack = await rail.boundingBox(); assert.ok(mobileZone.x >= mobileStack.x + mobileStack.width + 10); assert.ok(mobileZone.x + mobileZone.width <= 308);
-    await page.screenshot({ path: '/tmp/feedbackpress-page-notes-320.png' }); await page.keyboard.press('Escape'); assert.equal(await drop.isVisible(), false);
+    await page.keyboard.press('c'); await drop.waitFor(); const mobileZone = await drop.boundingBox(); const mobileStack = await rail.boundingBox(); assert.ok(mobileZone.y >= mobileStack.y + mobileStack.height + 10); assert.ok(Math.abs(mobileZone.x - mobileStack.x) < 1); assert.ok(mobileZone.y + mobileZone.height <= (await page.locator('.notice').boundingBox()).y - 10); assert.ok(mobileZone.x + mobileZone.width <= 308);
+    await page.screenshot({ path: '/tmp/feedbackpress-page-notes-320.png' });
+    await page.setViewportSize({ width: 320, height: 480 });
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    const shortStack = await rail.boundingBox(), shortZone = await drop.boundingBox();
+    assert.ok(shortZone.y >= shortStack.y + shortStack.height + 10);
+    assert.ok(shortStack.y >= 0 && shortZone.y + shortZone.height <= (await page.locator('.notice').boundingBox()).y - 10);
+    assert.ok(await page.locator('.page-note-pins').evaluate(node => node.scrollHeight > node.clientHeight), 'A long stack scrolls while the drop target remains reachable');
+    await page.screenshot({ path: '/tmp/feedbackpress-page-note-drop-short.png' });
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.keyboard.press('Escape'); assert.equal(await drop.isVisible(), false);
     await page.setViewportSize({ width: 1280, height: 900 });
     items[0].target = { selector: '#target', text: 'Target', x: .5, y: .5, text_change: { original: 'Target', proposed: 'Updated target' } }; items[0].revision++;
+    // Check the sticky paper's tooltip and fixed text anchor independently of the dot-mode stack above.
+    await page.evaluate(() => { sessionStorage.clear(); localStorage.setItem('feedbackpress-marker-style:' + location.origin, 'sticky'); history.replaceState(null, '', location.pathname); });
     await page.reload(); await pin(1).waitFor();
-    await pin(1).hover(); await page.getByRole('tooltip').waitFor();
-    assert.ok(!(await page.getByRole('tooltip').textContent()).includes('Direct text edits cannot be moved'));
+    await pin(1).hover({ position: { x: 80, y: 18 } }); assert.equal(await page.getByRole('tooltip').isVisible(), false);
     const textPin = await center(pin(1)); await page.mouse.move(textPin.x, textPin.y); await page.mouse.down(); await page.mouse.move(textPin.x + 80, textPin.y + 60, { steps: 8 });
     await page.getByRole('tooltip').getByText('Direct text edits cannot be moved', { exact: true }).waitFor();
     assert.equal(await drop.isVisible(), false); assert.deepEqual(await center(pin(1)), textPin);
     assert.equal(await pin(1).evaluate(node => getComputedStyle(node).cursor), 'pointer');
     await page.mouse.up();
-    await page.waitForTimeout(550); await page.mouse.move(1100, 600); await pin(1).hover();
-    assert.ok(!(await page.getByRole('tooltip').textContent()).includes('Direct text edits cannot be moved'));
-    await pin(1).click(); await popup.waitFor();
+    await page.waitForTimeout(550); await page.mouse.move(1100, 600); await pin(1).hover({ position: { x: 80, y: 18 } });
+    assert.equal(await page.getByRole('tooltip').isVisible(), false);
+    await pin(1).click({ position: { x: 80, y: 18 } }); await popup.waitFor();
     assert.equal(items[0].target.selector, '#target'); assert.equal(items[0].target.text_change.proposed, 'Updated target');
     assert.equal(writes, 4); assert.deepEqual(errors, []);
     console.log('PASS Page notes: existing notes, chronological stack, page isolation, fixed scroll position, creation, reload, drag conversion/return, Escape, failed saves, action conversion, unchanged authorship/content, hover shortcuts, left/right room/overlay and 320px layout.');

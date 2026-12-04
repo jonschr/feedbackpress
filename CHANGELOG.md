@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Keep original numbered dots as the default, with optional sticky notes remembered per site through the sidebar's pin/dot control. Retain saved display choices.
+- Add sticky-note paper motion, pushpin artwork and placement animation, author/commenter identities, private-note indicators, and the compact sidebar logo and presentation controls.
+- Save pin moves locally before background confirmation, keep uploads from blocking other saves, and prevent old browser-storage writes from restoring removed work.
+- Capture automatic screenshots as JPEG and reduce redundant rendering and offscreen marker work.
+
 ## 0.5.7 — December 2, 2026
 
 - Prompt logged-in reviewers with incomplete WordPress profiles for their name and email before loading feedback, instead of forwarding an invalid actor to the service. Save the current account through WordPress, retain form input on failure, and continue after reloading.

@@ -1,3 +1,4 @@
+const { presentationChoice } = require('./presentation.cjs');
 // A page-level smooth-scroll handler must not consume native review-window gestures.
 const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('node:assert/strict');
 (async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
@@ -13,7 +14,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto(base);await page.getByRole('button',{name:'View issues',exact:true}).click();const panel=page.getByRole('complementary',{name:'Issues',exact:true}),list=panel.locator('.issue-list');await list.locator('.issue-row').last().waitFor();
  const wheel=async locator=>{const box=await locator.boundingBox();await page.mouse.move(box.x+box.width/2,box.y+Math.min(80,box.height/2));await page.mouse.wheel(0,200)};
  for(const side of ['Left','Right'])for(const layout of ['Make room','Overlay page']){
-  await panel.getByRole('radio',{name:side,exact:true}).check();await panel.getByRole('radio',{name:layout,exact:true}).check();await list.evaluate(n=>n.scrollTop=0);const y=await page.evaluate(()=>scrollY);await wheel(list);await page.waitForFunction(()=>document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.issue-list').scrollTop>30);assert.equal(await page.evaluate(()=>scrollY),y);
+  await presentationChoice(panel, side).check();await presentationChoice(panel, layout).check();await list.evaluate(n=>n.scrollTop=0);const y=await page.evaluate(()=>scrollY);await wheel(list);await page.waitForFunction(()=>document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.issue-list').scrollTop>30);assert.equal(await page.evaluate(()=>scrollY),y);
   await list.evaluate(n=>n.scrollTop=n.scrollHeight);await wheel(list);await page.waitForTimeout(60);assert.equal(await page.evaluate(()=>scrollY),y,'At the list boundary, page scrolling must stay unchanged');
  }
  await list.evaluate(n=>n.scrollTop=0);await list.locator('.issue-open').first().click();const popup=page.getByRole('region',{name:'Issue details'}),thread=popup.locator('.issue-thread');await popup.waitFor();await page.mouse.wheel(0,0);await page.waitForTimeout(80);const y=await page.evaluate(()=>scrollY);await wheel(thread);await page.waitForFunction(()=>document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.issue-thread').scrollTop>30);assert.equal(await page.evaluate(()=>scrollY),y);

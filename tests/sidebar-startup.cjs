@@ -1,3 +1,4 @@
+const { presentationChoice } = require('./presentation.cjs');
 // Actual head bootstrap and document navigation; all access/content/asset responses intercepted.
 const { chromium } = require('playwright'), assert = require('node:assert/strict'), fs = require('node:fs');
 (async () => {
@@ -33,7 +34,7 @@ const { chromium } = require('playwright'), assert = require('node:assert/strict
     await page.waitForFunction(() => document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.issue-list').getAttribute('aria-busy') === 'false');
     assert.equal(captureLoads, 0, 'Sidebar startup must not fetch the screenshot renderer');
     for (const side of ['right', 'left']) {
-      await panel.getByRole('radio', { name: side === 'left' ? 'Left' : 'Right', exact: true }).check();
+      await presentationChoice(panel, side === 'left' ? 'Left' : 'Right').check();
       events.length = 0; hold = true;
       const accessStarted = new Promise(resolve => { accessWaiting = resolve; });
       const themeStarted = new Promise(resolve => { themeWaiting = resolve; });

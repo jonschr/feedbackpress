@@ -52,6 +52,7 @@
     const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
     path.setAttribute('d', kind === 'text' ? 'M7 4h10M7 20h10M12 4v16M4 8v8M2 8h4M2 16h4' : kind === 'close' ? 'M6 6l12 12M18 6L6 18' : kind === 'plus' ? 'M12 5v14M5 12h14' : kind === 'search' ? 'M21 21l-5-5M18 10a8 8 0 11-16 0 8 8 0 0116 0' : kind === 'check' ? 'M5 12.5l4.5 4.5L19 7' : kind === 'todo' ? 'M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2M10 3h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1ZM9 11h6M9 15h6' : kind === 'needs_info' ? 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3V6ZM9 3v15M15 6v15' : kind === 'doing' ? 'M8.5 5.5v13L19 12 8.5 5.5Z' : kind === 'reply' ? 'M21 11.5a8.4 8.4 0 01-.9 3.8 8.5 8.5 0 01-7.6 4.7 8.4 8.4 0 01-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 01-.9-3.8 8.5 8.5 0 014.7-7.6 8.4 8.4 0 013.8-.9h.5a8.5 8.5 0 018 8v.5z' : kind === 'document' ? 'M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h6' : kind === 'image' ? 'M3 3h18v18H3zM3 17l6-6 4 4 3-3 5 5M8 7h.01' : kind === 'review' ? 'M2.5 12S6 6 12 6s9.5 6 9.5 6S18 18 12 18s-9.5-6-9.5-6ZM14.75 12a2.75 2.75 0 1 1-5.5 0 2.75 2.75 0 0 1 5.5 0Z' : kind === 'previous' ? 'M15 6l-6 6 6 6' : kind === 'next' ? 'M9 6l6 6-6 6' : kind === 'chevron' ? 'M6 9l6 6 6-6' : 'M21 11.5l-8.5 8.5a6 6 0 01-8.5-8.5l9-9a4 4 0 015.7 5.7l-9 9a2 2 0 01-2.8-2.8l8.5-8.5');
     if (kind === 'pause') path.setAttribute('d','M8 5v14M16 5v14');
+    if (kind === 'lock') path.setAttribute('d', 'M7 10V7a5 5 0 0 1 10 0v3M5 10h14v11H5zM12 14v3');
     if (kind === 'agent') path.setAttribute('d', 'M12 3v3M10 3h4M6 7h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2ZM8 12h.01M16 12h.01M9 16h6M1 11v5M23 11v5');
     if (kind === 'globe') path.setAttribute('d', 'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM3 12h18M12 3a18 18 0 0 1 0 18 18 18 0 0 1 0-18Z');
     if (kind === 'share') path.setAttribute('d', 'M15 8a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM18 22a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM8.6 10.5l3.8-4M8.6 13.5l6.8 4');
@@ -62,6 +63,8 @@
     if (kind === 'more') { path.setAttribute('d', 'M5 12h.01M12 12h.01M19 12h.01'); svg.setAttribute('stroke-width', '3'); }
     if (kind === 'issues') path.setAttribute('d', 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01');
     if (kind === 'sort') path.setAttribute('d', 'M8 4v16M5 7l3-3 3 3M16 20V4M13 17l3 3 3-3');
+    if (kind === 'marker-pin') path.setAttribute('d', 'm16 3 5 5-3 1-4 5-1 4-7-7 4-1 5-4 1-3ZM9 15l-6 6');
+    if (kind === 'marker-dot') { path.setAttribute('d', 'M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z'); path.setAttribute('fill', 'currentColor'); }
     if (kind === 'sidebar-left') path.setAttribute('d', 'M3 4h18v16H3zM9 4v16M16 9l-3 3 3 3');
     if (kind === 'sidebar-right') path.setAttribute('d', 'M3 4h18v16H3zM15 4v16M8 9l3 3-3 3');
     if (kind === 'overlay') path.setAttribute('d', 'M3 4h14v16H3zM12 8h9v12h-9z');
@@ -79,6 +82,20 @@
     if (kind === 'logout') path.setAttribute('d', 'M10 4H4v16h6M14 8l4 4-4 4M8 12h12');
     if (['todo', 'needs_info', 'doing', 'review', 'check'].includes(kind)) { svg.classList.add('fp-status-icon'); svg.setAttribute('stroke-width', '1.9'); }
     svg.append(path); return svg;
+  }
+  // Pushpin by randoogle, CC0: https://openclipart.org/detail/16491/pushpin
+  const pinArtworkTemplate = document.createElement('template');
+  pinArtworkTemplate.innerHTML = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 110.65 84.3" class="pin-art" aria-hidden="true" focusable="false" preserveAspectRatio="none"><defs id="defs3255"><linearGradient id="linearGradient3228"><stop id="stop3230" style="stop-color:#ffffff" offset="0" /><stop id="stop3232" style="stop-color:#ffffff;stop-opacity:0" offset="1" /></linearGradient><filter id="filter3372" height="1.4266" width="1.3288" y="-.21328" x="-.16440"><feGaussianBlur id="feGaussianBlur3374" stdDeviation="1.2413119" /></filter><linearGradient id="linearGradient3252"><stop id="stop3254" style="stop-color:#000000;stop-opacity:.99107" offset="0" /><stop id="stop3926" style="stop-color:#000000;stop-opacity:.61607" offset=".51389" /><stop id="stop3260" style="stop-color:#8d8d8d;stop-opacity:0" offset="1" /></linearGradient><filter id="filter4036"><feGaussianBlur id="feGaussianBlur4038" stdDeviation="0.52661716" /></filter><radialGradient id="radialGradient4051" xlink:href="#linearGradient3252" gradientUnits="userSpaceOnUse" cy="12.798" cx="278.53" gradientTransform="matrix(1.6668 .25023 -.43535 1.4424 -180.07 -76.258)" r="7.3868" /><radialGradient id="radialGradient4053" gradientUnits="userSpaceOnUse" cy="4.6951" cx="305.98" r="8.9206"><stop id="stop3386" style="stop-color:var(--status-ink)" offset="0" /><stop id="stop3388" style="stop-color:color-mix(in srgb, var(--status-ink) 70%, black)" offset="1" /></radialGradient><radialGradient id="radialGradient4057" gradientUnits="userSpaceOnUse" cy="4.6951" cx="302.83" r="8.9206"><stop id="stop3214" style="stop-color:color-mix(in srgb, var(--status-ink) 50%, black)" offset="0" /><stop id="stop3828" style="stop-color:color-mix(in srgb, var(--status-ink) 52%, black);stop-opacity:.49804" offset=".66667" /><stop id="stop3210" style="stop-color:#000000;stop-opacity:0" offset="1" /></radialGradient><radialGradient id="radialGradient4059" xlink:href="#linearGradient3228" gradientUnits="userSpaceOnUse" cy="228.65" cx="537.75" gradientTransform="matrix(-.78797 .51073 -2.0452 -3.1554 1235.7 709.11)" r=".74646" /><radialGradient id="radialGradient4061" gradientUnits="userSpaceOnUse" cy="4.6951" cx="302.83" r="8.9206"><stop id="stop3218" style="stop-color:color-mix(in srgb, var(--status-ink) 96%, white)" offset="0" /><stop id="stop3242" style="stop-color:var(--status-ink)" offset=".48052" /><stop id="stop3224" style="stop-color:color-mix(in srgb, var(--status-ink) 95%, black)" offset=".73611" /><stop id="stop3236" style="stop-color:color-mix(in srgb, var(--status-ink) 78%, black)" offset="1" /></radialGradient><radialGradient id="radialGradient4063" xlink:href="#linearGradient3228" gradientUnits="userSpaceOnUse" cy="228.65" cx="537.75" gradientTransform="matrix(1.6289 -1.2473 4.9949 6.5229 -1652.8 -572.9)" r=".74646" /></defs><g id="layer1" transform="translate(-352.53 -462.42)"><g id="g3244" transform="translate(27.292 274.08)"><g id="g4040" transform="matrix(2.8354 0 0 2.8354 -582.54 -496.94)"><path id="path3250" style="opacity:.74519;filter:url(#filter4036);fill:url(#radialGradient4051)" d="m286.18 14.557a7.3868 8.4658 0 1 1 -14.78 0 7.3868 8.4658 0 1 1 14.78 0z" transform="matrix(.74572 1.2436 -1.4018 .67799 145.75 -95.966)" data-pin-part="shadow" /><g id="g3934" transform="translate(-8.0347 -1.7217)" data-pin-part="body"><path id="path3202" style="fill:url(#radialGradient4053)" d="m311.75 4.6951a8.9206 8.9206 0 1 1 -17.84 0 8.9206 8.9206 0 1 1 17.84 0z" transform="matrix(1.2137 0 0 1.2137 -14.363 252.22)" /><path id="path3474" style="opacity:.41827;filter:url(#filter3372);fill:url(#radialGradient4051)" d="m286.18 14.557a7.3868 8.4658 0 1 1 -14.78 0 7.3868 8.4658 0 1 1 14.78 0z" transform="matrix(.43828 .73087 -.82390 .39847 239.3 48.621)" data-pin-part="contact-shadow" /><path id="path3468" style="fill:url(#radialGradient4057)" d="m311.75 4.6951a8.9206 8.9206 0 1 1 -17.84 0 8.9206 8.9206 0 1 1 17.84 0z" transform="matrix(.74879 0 0 .74879 127.83 252.2)" /><path id="path3478" style="fill-rule:evenodd;fill:url(#radialGradient4059)" d="m345.62 263.57c-1.25-1-1.59-1.56-1.4-2.71 0.54 1.48 1.34 2.62 1.4 2.71z" /></g><g id="g3930" transform="translate(-8.0347 -1.7217)" data-pin-part="head"><path id="path3204" style="fill:url(#radialGradient4061)" d="m311.75 4.6951a8.9206 8.9206 0 1 1 -17.84 0 8.9206 8.9206 0 1 1 17.84 0z" transform="matrix(.94140 0 0 .94140 73.738 247.39)" /><path id="path3226" style="fill-rule:evenodd;fill:url(#radialGradient4063)" d="m362.32 245.18c2.89 1.96 3.72 3.14 3.5 5.67-1.43-3.15-3.37-5.49-3.5-5.67z" /></g></g></g></g></svg>`;
+  let pinArtworkSequence = 0;
+  function pinArtwork() {
+    const svg = pinArtworkTemplate.content.firstElementChild.cloneNode(true);
+    const prefix = 'fp-pushpin-' + (++pinArtworkSequence) + '-';
+    // Each marker owns its gradients so status colors cannot bleed between pins.
+    for (const node of [svg, ...svg.querySelectorAll('*')]) for (const attr of [...node.attributes]) {
+      const value = attr.name === 'id' ? prefix + attr.value : attr.localName === 'href' && attr.value.startsWith('#') ? '#' + prefix + attr.value.slice(1) : attr.value.replace(/url\(#([^)]+)\)/g, (_, id) => 'url(#' + prefix + id + ')');
+      if (value !== attr.value) node.setAttributeNS(attr.namespaceURI, attr.name, value);
+    }
+    return svg;
   }
   const labels = { todo: 'To do', needs_info: 'Information needed', doing: 'Doing', review: 'Review', done: 'Done' };
   const statusKeys = { todo: '1', needs_info: '2', doing: '3', review: '4', done: '5' };
@@ -102,6 +119,9 @@
   try { filterOpen = localStorage.getItem(filterDisclosureKey) !== 'false'; } catch (_) {}
   const collapsedPages = new Set(), sharedPagePaths = new Set();
   let sidebarSide = 'right', pageLayout = 'room';
+  let markerStyle = 'pins';
+  const markerStyleKey = 'feedbackpress-marker-style:' + c.home;
+  try { if (localStorage.getItem(markerStyleKey) === 'sticky') markerStyle = 'sticky'; } catch (_) {}
   let issueWindowPosition = null, issueWindowSize = null, issueWindowDocked = false, issueWindowDrag = null, dockHoldPoint = null;
   const dockPreferenceKey = 'feedbackpress-docked:' + c.home;
   try { issueWindowDocked = localStorage.getItem(dockPreferenceKey) === 'true'; } catch (_) {}
@@ -289,18 +309,41 @@
     return issueReads.get(id);
   }
   const panel = el('aside', { class: 'panel', 'aria-label': 'Issues', 'data-continuing': resumeOpen ? true : null, hidden: true });
+  const logoUrl = file => new URL('brand/' + file, new URL(c.css, document.baseURI)).href;
+  const panelBrand = el('h2', { class: 'sidebar-brand' },
+    el('img', { class: 'sidebar-logo', src: logoUrl('pushpin-logo.png'), alt: 'Pushpin', width: 108, height: 36 }));
   const panelContents = el('div', { class: 'panel-contents' });
   const sidebarSettings = el('div', { class: 'sidebar-settings', role: 'group', 'aria-label': 'Sidebar settings' });
-  for (const [legend, key, choices] of [['Sidebar side', 'side', [['left', 'Left'], ['right', 'Right']]], ['Page layout', 'layout', [['overlay', 'Overlay page'], ['room', 'Make room']]]]) {
-    const group = el('fieldset', {}, el('legend', { class: 'visually-hidden' }, legend));
-    for (const [value, label] of choices) group.append(el('label', { class: 'sidebar-option' }, el('input', { type: 'radio', name: 'fp-sidebar-' + key, value, 'aria-label': label, checked: value === (key === 'side' ? sidebarSide : pageLayout), onchange: event => {
-      if (!event.target.checked) return;
-      captureListScroll();
-      if (key === 'side') sidebarSide = value; else pageLayout = value;
-      updateChrome(); drawPins(); positionDraft();
-    } }), icon(key === 'side' ? 'sidebar-' + value : value)));
-    sidebarSettings.append(group);
+  const sidebarSideControl = button('', () => {
+    captureListScroll(); sidebarSide = sidebarSide === 'left' ? 'right' : 'left';
+    updateChrome(); drawPins(); positionDraft();
+  }, { class: 'fp-icon-button', 'data-setting': 'side' });
+  const pageLayoutControl = button('', () => {
+    captureListScroll(); pageLayout = pageLayout === 'room' ? 'overlay' : 'room';
+    updateChrome(); drawPins(); positionDraft();
+  }, { class: 'fp-icon-button', 'data-setting': 'layout' });
+  const markerStyleControl = button('', () => {
+    if (pinDrag) return;
+    stopIssueReturn(); markerStyle = markerStyle === 'sticky' ? 'pins' : 'sticky';
+    try { localStorage.setItem(markerStyleKey, markerStyle); } catch (_) {}
+    updatePresentationControls(); drawPins(); positionDraft();
+  }, { class: 'fp-icon-button', 'data-setting': 'markers' });
+  function updatePresentationControls() {
+    for (const [control, value, glyph, label, next, desktop] of [
+      [sidebarSideControl, sidebarSide, 'sidebar-' + sidebarSide, 'Sidebar side: ' + sidebarSide, 'Switch sidebar to the ' + (sidebarSide === 'left' ? 'right' : 'left'), true],
+      [pageLayoutControl, pageLayout, pageLayout, 'Page layout: ' + (pageLayout === 'room' ? 'make room' : 'overlay'), pageLayout === 'room' ? 'Switch to overlay' : 'Switch to make room', true],
+      [markerStyleControl, markerStyle, markerStyle === 'sticky' ? 'marker-pin' : 'marker-dot', 'Markers: ' + (markerStyle === 'sticky' ? 'sticky notes' : 'numbered pins'), markerStyle === 'sticky' ? 'Switch to numbered pins' : 'Switch to sticky notes', false]
+    ]) {
+      if (control.dataset.value === value && control.disabled === (desktop && innerWidth < 900) && control.firstChild) continue;
+      control.replaceChildren(icon(glyph)); control.dataset.value = value;
+      control.setAttribute('aria-label', label); control.dataset.tooltip = label;
+      control.disabled = desktop && innerWidth < 900;
+      const note = control.disabled ? 'Available on desktop. The list and page use separate views on small screens.' : next;
+      control.setAttribute('aria-description', note); control.dataset.tooltipNote = note;
+    }
   }
+  sidebarSettings.append(el('div', { class: 'sidebar-presentation' }, sidebarSideControl, pageLayoutControl, markerStyleControl));
+  updatePresentationControls();
   const sidebarUtilities = el('div', { class: 'sidebar-utilities' }); sidebarSettings.append(sidebarUtilities);
   const appearanceControl = button('', () => {
     appearance = ['system','light','dark'][(['system','light','dark'].indexOf(appearance) + 1) % 3];
@@ -510,6 +553,7 @@
   const placementCursorStyle = document.createElement('style');
   placementCursorStyle.dataset.feedbackpressCursor = '';
   document.head.append(placementCursorStyle);
+  let placementCursorSvg = null, placementPress = null;
   const pageLayoutStyle = document.querySelector('style[data-feedbackpress-layout]') || document.createElement('style');
   pageLayoutStyle.dataset.feedbackpressLayout = '';
   document.head.append(pageLayoutStyle);
@@ -568,7 +612,7 @@
   if (issueWindowDocked) { issuePopup.setAttribute('data-dock-held', ''); dockHoldPoint = { x: -1, y: -1, entered: false }; }
   const lightbox = el('dialog', { class: 'attachment-lightbox', 'aria-label': 'Attachment preview' });
   const identity = el('section', { class: 'identity', 'aria-label': 'Introduce yourself', hidden: true });
-  const draftPin = el('span', { class: 'pin draft-pin', 'aria-label': 'New feedback pin', hidden: true });
+  const draftPin = el('span', { class: 'pin draft-pin todo', 'aria-label': 'New feedback pin', hidden: true }, pinArtwork());
   const tether = el('div', { class: 'tether', hidden: true, 'aria-hidden': 'true' });
   const pins = el('div', { class: 'pins' });
   const pageNotePins = el('div', { class: 'page-note-pins', role: 'group', 'aria-label': 'Page notes' });
@@ -578,26 +622,21 @@
   const highlight = el('div', { class: 'highlight', hidden: true });
   const notice = el('div', { class: 'notice', role: 'status', 'aria-live': 'polite', hidden: true });
   const launcher = button([icon('plus'), el('span', {}, 'Leave feedback')], () => withIdentity(startPick), { title: 'Leave feedback', 'data-tooltip-shortcut': 'C', 'aria-keyshortcuts': 'C' });
-  const viewButton = button([icon('issues'), el('span', {}, 'View issues')], () => withReadAccess(() => { if (selected && innerWidth < 900 && panel.hidden) { prepareListReveal(); open = true; viewButton.setAttribute('aria-expanded', 'true'); issuePopup.hidden = true; tether.hidden = true; panel.hidden = false; render(); } else toggle(!open); }), { 'aria-expanded': 'false', title: 'Toggle issues panel', 'data-tooltip-shortcut': 'V', 'aria-keyshortcuts': 'V' });
+  const viewButton = button([icon('issues'), el('span', {}, 'View issues')], () => withReadAccess(() => { if (selected && innerWidth < 900 && panel.hidden) { returnIssueToSticky(); prepareListReveal(); open = true; viewButton.setAttribute('aria-expanded', 'true'); issuePopup.hidden = true; tether.hidden = true; panel.hidden = false; render(); drawPins(); } else toggle(!open); }), { 'aria-expanded': 'false', title: 'Toggle issues panel', 'data-tooltip-shortcut': 'V', 'aria-keyshortcuts': 'V' });
   const textLauncher = button([icon('text'),el('span',{},'Change text')],()=>withIdentity(()=>startPick(true)),{title:'Change text','data-tooltip-shortcut':'T','aria-keyshortcuts':'T'});
   const launchers = el('div', { class: 'launcher' }, launcher, textLauncher, viewButton);
   const toolbar = el('div', { class: 'feedback-toolbar' }, notice, launchers);
   function updateChrome() {
     if (panel.hidden) closeShareSuggestions();
-    launchers.hidden = open;launcher.hidden=textLauncher.hidden=!reviewAccess.can_create;
+    if (launchers.hidden !== open) launchers.hidden = open;
+    for (const control of [launcher, textLauncher]) if (control.hidden === reviewAccess.can_create) control.hidden = !reviewAccess.can_create;
     const launcherRect=launchers.getBoundingClientRect();
     const clearance=(open?0:launcherRect.height)+26;
     const identityClearance=open?'26px':`calc(${innerHeight-launcherRect.top}px + var(--fp-launcher-gap))`;
     if(host.style.getPropertyValue('--fp-identity-clearance')!==identityClearance)host.style.setProperty('--fp-identity-clearance',identityClearance);
     if(host.style.getPropertyValue('--fp-launcher-clearance')!==clearance+'px')host.style.setProperty('--fp-launcher-clearance',clearance+'px');
-    sidebarSettings.querySelectorAll('fieldset').forEach(group => { group.disabled = innerWidth < 900; });
-    sidebarSettings.querySelectorAll('input').forEach(input => {
-      const chosen = input.checked, label = input.getAttribute('aria-label');
-      const text = input.name.endsWith('side') ? `Sidebar on the ${input.value}` : input.value === 'room' ? 'Scale page to fit' : 'Overlay the page';
-      for (const target of [input, input.parentElement]) { target.dataset.tooltip = text + (chosen ? ' — current' : ''); target.dataset.tooltipNote = innerWidth < 900 ? 'On small screens, the list and page use separate views.' : ''; }
-      input.setAttribute('aria-description', innerWidth < 900 ? 'Available on desktop. The list and page use separate views on small screens.' : label === 'Make room' ? 'Scale the entire page beside the sidebar.' : text);
-    });
-    host.dataset.sidebarSide = sidebarSide;
+    updatePresentationControls();
+    if (host.dataset.sidebarSide !== sidebarSide) host.dataset.sidebarSide = sidebarSide;
     const visible = host.isConnected && !panel.hidden && innerWidth >= 900;
     host.toggleAttribute('data-sidebar-visible', visible);
     toolbar.style.insetInlineStart = visible && sidebarSide === 'left' ? '420px' : '';
@@ -695,6 +734,7 @@
   function showTooltip(target, note) {
     clearTimeout(tooltipHideTimer);
     if (!target || target.disabled) return;
+    if (target.classList.contains('sticky-note') && !target.classList.contains('is-expanded') && target.dataset.approximate !== 'true' && !note) { hideTooltip(); return; }
     const label = target.dataset.tooltip || target.getAttribute('aria-label') || target.textContent.trim();
     if (!label) return;
     const shortcut = target.dataset.tooltipShortcut || (target.type === 'submit' ? submitShortcut : (target.getAttribute('aria-keyshortcuts') || '').split(/\s+/).filter(Boolean).map(binding => binding.split('+').map(key => ({ Meta: '⌘', Control: 'Ctrl', Escape: 'Esc', ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→' }[key] || key)).join(' ')).join(' / '));
@@ -709,7 +749,7 @@
     tooltip.hidden = false;
     // The top layer avoids clipping inside scrolling panels and attachment dialogs.
     tooltip.showPopover?.();
-    const rect = target.getBoundingClientRect();
+    const rect = (target.matches('.sticky-note.is-expanded') ? target.querySelector('.pin-number') : target).getBoundingClientRect();
     const viewport = window.visualViewport;
     const left = (viewport?.offsetLeft || 0) + 8, top = (viewport?.offsetTop || 0) + 8;
     const right = left + (viewport?.width || innerWidth) - 16, bottom = top + (viewport?.height || innerHeight) - 16;
@@ -772,13 +812,14 @@
   new MutationObserver(() => { if (tooltipTarget && (!tooltipTarget.isConnected || tooltipTarget.disabled || tooltipTarget.closest('[hidden]'))) hideTooltip(); queueScrollCues(); }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
   const pendingRequests = new Map(), fileIds = new WeakMap();
   let syncRetryAt = 0, nonceRefresh = null;
-  let writeTail = Promise.resolve(), nextWriteAt = 0;
+  let writeTail = Promise.resolve(), uploadTail = Promise.resolve(), dispatchTail = Promise.resolve(), nextWriteAt = 0;
   async function api(path, options = {}) {
     if (c.needsProfile && path !== 'identity/profile') { withIdentity(() => location.reload()); throw new Error('Enter your name and email to continue.'); }
     const headers = { 'X-WP-Nonce': c.nonce, ...(c.authorId ? { 'X-FeedbackPress-Expected-Actor': c.authorId } : {}), ...(c.network ? { 'X-FeedbackPress-Network': c.network } : {}), ...options.headers };
     const writes = options.method && options.method !== 'GET';
     if(writes&&!reviewAccess.can_create&&path==='issues')throw Error('New client tickets are paused. You can still reply to existing tickets.');
     const paced = writes && !path.startsWith('sync/');
+    const mediaWrite = options.body instanceof FormData;
     let signature;
     if (writes) {
       const body = options.body;
@@ -796,8 +837,11 @@
     for (const [key, value] of new URLSearchParams(query || '')) requestUrl.searchParams.set(key, value);
     const send = async () => {
       if (paced) {
-        await new Promise(resolve => setTimeout(resolve, Math.max(0, nextWriteAt - performance.now())));
-        nextWriteAt = performance.now() + (c.userName ? 120 : 550);
+        const dispatch = dispatchTail.catch(() => {}).then(async () => {
+          while (nextWriteAt > performance.now()) await new Promise(resolve => setTimeout(resolve, nextWriteAt - performance.now()));
+          nextWriteAt = performance.now() + (c.userName ? 120 : 550);
+        });
+        dispatchTail = dispatch; await dispatch;
       }
       let response;
       try { response = await fetch(requestUrl, { credentials: 'same-origin', ...options, headers }); }
@@ -810,8 +854,8 @@
       }
       return response;
     };
-    const pending = paced ? writeTail.catch(() => {}).then(send) : send();
-    if (paced) writeTail = pending.catch(() => {});
+    const pending = paced ? (mediaWrite ? uploadTail : writeTail).catch(() => {}).then(send) : send();
+    if (paced) { if (mediaWrite) uploadTail = pending.catch(() => {}); else writeTail = pending.catch(() => {}); }
     let response = await pending;
     // WordPress rejects an expired nonce before running the route, so one retry is safe.
     if (response.status === 403 && !c.userName && (await response.clone().json().catch(() => ({}))).code === 'rest_cookie_invalid_nonce') {
@@ -952,7 +996,7 @@
     captureListScroll();
     issueRequest++; openingIssue = 0; closeDraft(); cancelPick(); identity.hidden = true; notice.hidden = true; open = value;
     if (value) prepareListReveal(); panel.hidden = !value; viewButton.setAttribute('aria-expanded', String(value));
-    updateChrome(); positionDraft();
+    updateChrome(); drawPins(); positionDraft();
     if (value) { render(); load(null, true); if (syncReady) syncActivity(true); } else { panel.removeAttribute('data-continuing'); viewButton.focus(); }
   }
   function clearImageDrop() {
@@ -1172,8 +1216,9 @@
     const changeView = () => { listPage = 1; resetListScroll(); saveView(); load(); };
     const order = el('select', { 'aria-label': 'Order issues', 'data-tooltip': 'Order issues: ' + sortLabels[sort], onchange: event => { sort = event.target.value; if (sort.startsWith('completed_') && !filter.includes('done')) filter = [...filter, 'done']; changeView(); } }, ...Object.entries(sortLabels).map(([value, label]) => el('option', { value }, label))); order.value = sort;
     const orderControl = el('span', { class: 'order-control' }, icon('sort'), order);
-    const heading = el('header', { class: 'panel-header' }, el('div', { class: 'panel-heading', 'aria-live': 'polite', 'aria-atomic': 'true' }, el('h2', { class: 'open-issue-count' }, projectCountLabel('open')), el('span', { class: 'issue-count closed-issue-count', hidden: !projectCounts }, projectCountLabel('closed'))),
-      el('div', { class: 'panel-actions' }, orderControl, button(icon('plus'), () => withIdentity(startPick), { class: 'fp-icon-button', 'aria-label': 'Leave feedback', title: 'Leave feedback', disabled:!reviewAccess.can_create, 'data-tooltip-shortcut': 'C', 'aria-keyshortcuts': 'C' }), button(icon('text'),()=>withIdentity(()=>startPick(true)),{class:'fp-icon-button','aria-label':'Change text',title:'Change text',disabled:!reviewAccess.can_create,'data-tooltip-shortcut':'T','aria-keyshortcuts':'T'}), button(icon('close'), () => toggle(false), { class: 'fp-icon-button', 'aria-label': 'Dismiss issues', 'data-tooltip-shortcut': 'V', 'aria-keyshortcuts': 'V' })));
+    const heading = el('header', { class: 'panel-header' }, panelBrand,
+      el('div', { class: 'panel-actions' }, orderControl, button(icon('plus'), () => withIdentity(startPick), { class: 'fp-icon-button', 'aria-label': 'Leave feedback', title: 'Leave feedback', disabled:!reviewAccess.can_create, 'data-tooltip-shortcut': 'C', 'aria-keyshortcuts': 'C' }), button(icon('text'),()=>withIdentity(()=>startPick(true)),{class:'fp-icon-button','aria-label':'Change text',title:'Change text',disabled:!reviewAccess.can_create,'data-tooltip-shortcut':'T','aria-keyshortcuts':'T'}), button(icon('close'), () => toggle(false), { class: 'fp-icon-button', 'aria-label': 'Dismiss issues', 'data-tooltip-shortcut': 'V', 'aria-keyshortcuts': 'V' })),
+      el('div', { class: 'panel-heading', 'aria-live': 'polite', 'aria-atomic': 'true' }, el('span', { class: 'issue-count open-issue-count' }, projectCountLabel('open')), el('span', { class: 'issue-count closed-issue-count', hidden: !projectCounts }, projectCountLabel('closed'))));
     const searchField = el('input', { type: 'search', class: 'issue-search', 'aria-label': 'Search issues and replies', placeholder: 'Search…', value: search, oninput: event => {
       search = event.target.value; listPage = 1; resetListScroll(); saveView(); requestNumber++;
       clearTimeout(searchTimer); searchTimer = setTimeout(() => load(), 200);
@@ -1243,20 +1288,44 @@
   function replyCount(issue) {
     return issue.activity.filter(event => event.kind === 'reply').length + (c.privateNotes ? privateReplyCounts.get(issue.id) || 0 : 0);
   }
+  function paintStickyMeta(pin, issue) {
+    const replies = replyCount(issue), summary = pin.querySelector('.sticky-replies');
+    const creator = pin.querySelector('.sticky-author'), latest = latestReply(issue), author = latest?.payload;
+    const creatorKey = JSON.stringify([issue.author_id, issue.author]);
+    if (creator.dataset.author !== creatorKey) { creator.replaceChildren(authorAvatar(issue.author_id, issue.author)); creator.dataset.author = creatorKey; }
+    creator.dataset.tooltip = 'Created by ' + (issue.author || 'Unknown author');
+    const commenterKey = JSON.stringify([author?.author_id, author?.author]);
+    if (summary.dataset.author !== commenterKey) { summary.firstChild.replaceWith(replyBadge(author)); summary.dataset.author = commenterKey; }
+    if (author) summary.dataset.tooltip = 'Open latest comment by ' + (author.author || 'Unknown author'); else delete summary.dataset.tooltip;
+    if (latest) pin.setAttribute('aria-keyshortcuts', 'End'); else pin.removeAttribute('aria-keyshortcuts');
+    const isPrivate = (pendingPrivacy.get(issue.id) || issue.visibility) === 'private';
+    pin.dataset.visibility = isPrivate ? 'private' : 'shared';
+    pin.querySelector('.sticky-privacy').hidden = !isPrivate;
+    summary.hidden = !replies;
+    if (summary.lastChild.textContent !== String(replies)) summary.lastChild.textContent = String(replies);
+    const description = [isPrivate ? 'Private issue. Only you can read this issue.' : '', 'Created by ' + (issue.author || 'Unknown author') + '.', replies ? `${replies} ${replies === 1 ? 'reply' : 'replies'}.` : '', author ? 'Latest comment by ' + (author.author || 'Unknown author') + '. Press End to open it.' : ''].filter(Boolean).join(' ');
+    if (description) pin.setAttribute('aria-description', description);
+    else pin.removeAttribute('aria-description');
+  }
   function toggleSidebarIssue(id) {
     if (selected?.id !== id) return showIssue(id);
-    issueRequest++; openingIssue = 0;
     if (location.hash === '#feedbackpress=' + id) history.replaceState(history.state, '', location.pathname + location.search);
     closeIssue();
     panel.querySelector(`[data-issue="${id}"] .issue-open`)?.focus({ preventScroll: true });
   }
+  function latestReply(issue) {
+    return issue.activity.filter(event => event.kind === 'reply').reduce((last, event) => !last || (Date.parse(event.created_at) || 0) >= (Date.parse(last.created_at) || 0) ? event : last, null);
+  }
+  function replyBadge(author) {
+    return el('span', { class: 'row-commenter' + (author ? ' has-avatar' : ''), 'aria-hidden': 'true' }, author ? authorAvatar(author.author_id, author.author) : null, icon('reply'));
+  }
   function replyCountControl(issue) {
     const replies = replyCount(issue);
     if (!replies) return null;
-    const latest = issue.activity.filter(event => event.kind === 'reply').reduce((last, event) => !last || (Date.parse(event.created_at) || 0) >= (Date.parse(last.created_at) || 0) ? event : last, null);
+    const latest = latestReply(issue);
     const author = latest?.payload;
     const description = author ? 'Open latest comment by ' + (author.author || 'Unknown author') : '';
-    const badge = el('span', { class: 'row-commenter' + (author ? ' has-avatar' : ''), 'aria-hidden': 'true' }, author ? authorAvatar(author.author_id, author.author) : null, icon('reply'));
+    const badge = replyBadge(author);
     return button([badge, String(replies)], () => showIssue(issue.id, true, latest?.id), { class: 'row-replies', 'aria-label': `${replies} ${replies === 1 ? 'reply' : 'replies'}`, 'aria-description': description || null, title: description || null });
   }
   function paintReplyCounts() {
@@ -1267,6 +1336,7 @@
       current?.remove();
       const control = replyCountControl(issue); if (control) rail.append(control);
     }
+    for (const pin of [...pins.children, ...pageNotePins.children]) paintStickyMeta(pin, pin.feedbackpressIssue);
   }
   async function loadReplyCounts() {
     if (!c.privateNotes) return;
@@ -1351,7 +1421,37 @@
       else if (busy) control.setAttribute('data-fp-busy-disabled', '');
     }
   }
-  function closeIssue() { finishIssueWindowDrag(); stopTextSession(); cancelLocate(); imageDropJob = null; clearImageDrop(); captureThreadScroll(); clearAttachments(); selected = null; targetIssueShortcuts(null); issuePopup.hidden = true; tether.hidden = true; if (open) { prepareListReveal(); panel.hidden = false; } render(); drawPins(); }
+  let issueReturn = null;
+  function stopIssueReturn() {
+    const job = issueReturn; if (!job) return;
+    issueReturn = null; cancelAnimationFrame(job.frame); job.animation?.cancel();
+    job.pin.removeAttribute('data-returning');
+    issuePopup.removeAttribute('data-returning'); issuePopup.removeAttribute('aria-hidden'); issuePopup.inert = false;
+  }
+  function returnIssueToSticky() {
+    stopIssueReturn();
+    if (!selected || issuePopup.hidden || cacheDenied || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const pin = root.querySelector(`[data-pin-issue="${selected.id}"]`);
+    if (!pin?.classList.contains('sticky-note')) return;
+    const style = getComputedStyle(issuePopup);
+    const from = { transform: style.transform, opacity: style.opacity };
+    const box = { left: issuePopup.offsetLeft, top: issuePopup.offsetTop, width: issuePopup.offsetWidth, height: issuePopup.offsetHeight };
+    issuePopup.getAnimations().forEach(animation => animation.cancel());
+    const job = issueReturn = { pin, frame: null, animation: null };
+    pin.setAttribute('data-returning', '');
+    issuePopup.setAttribute('data-returning', ''); issuePopup.inert = true; issuePopup.setAttribute('aria-hidden', 'true');
+    job.frame = requestAnimationFrame(() => {
+      if (issueReturn !== job) return;
+      if (!issuePopup.hidden || !pin.isConnected || !box.width || !box.height) { stopIssueReturn(); return; }
+      const destination = pin.getBoundingClientRect();
+      job.animation = issuePopup.animate([
+        { transformOrigin: 'top left', ...from },
+        { transformOrigin: 'top left', transform: `translate(${destination.left - box.left}px, ${destination.top - box.top}px) scale(${destination.width / box.width}, ${destination.height / box.height})`, opacity: 0 }
+      ], { duration: 220, easing: 'cubic-bezier(.4, 0, .2, 1)' });
+      job.animation.finished.then(() => { if (issueReturn === job) stopIssueReturn(); }).catch(() => {});
+    });
+  }
+  function closeIssue() { issueRequest++; openingIssue = 0; finishIssueWindowDrag(); returnIssueToSticky(); stopTextSession(); cancelLocate(); imageDropJob = null; clearImageDrop(); captureThreadScroll(); clearAttachments(); selected = null; targetIssueShortcuts(null); issuePopup.hidden = true; tether.hidden = true; if (open) { prepareListReveal(); panel.hidden = false; } render(); drawPins(); }
   async function stepIssue(direction) {
     if (busy || steppingPage) return;
     const items = navigationIssues();
@@ -1397,9 +1497,9 @@
       if (/^[a-f0-9-]{36}$/i.test(issue.id) && location.hash !== '#feedbackpress='+issue.id) history.replaceState(history.state, '', location.pathname+location.search+'#feedbackpress='+issue.id);
       issues = issues.map(existing => existing.id === issue.id ? issue : existing);
       if (scroll) open = true;
-      panel.hidden = !open || innerWidth < 900; viewButton.setAttribute('aria-expanded', String(open)); renderSelection(); renderIssue(); loadNotes(issue.id); activity();
+      if (panel.hidden !== (!open || innerWidth < 900)) panel.hidden = !open || innerWidth < 900;
+      viewButton.setAttribute('aria-expanded', String(open)); renderSelection(); renderIssue(); loadNotes(issue.id); activity();
       if (scroll && issue.target.selector) locate(issue);
-      positionDraft();
       if (issueWindowDocked) { dockHoldPoint = { x: -1, y: -1, entered: issuePopup.matches(':hover') }; issuePopup.setAttribute('data-dock-held', ''); }
       if (scroll && !keepPosition && !panel.hidden) { panel.querySelector(`[data-issue="${issue.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); captureListScroll(); saveView(); }
       return true;
@@ -1784,6 +1884,7 @@
   }
   const relativeTime = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
   const datedTime = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const timestampTime = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' });
   function friendlyTime(date) {
     if (date.toDateString() !== new Date().toDateString()) return datedTime.format(date);
     const seconds = Math.max(0, Math.floor((Date.now() - date.valueOf()) / 1000));
@@ -1792,7 +1893,7 @@
   }
   function commentTime(value) {
     const date = new Date(value);
-    return Number.isNaN(date.valueOf()) ? null : el('time', { class: 'comment-date', datetime: value, title: date.toLocaleString() }, friendlyTime(date));
+    return Number.isNaN(date.valueOf()) ? null : el('time', { class: 'comment-date', datetime: value, title: timestampTime.format(date) }, friendlyTime(date));
   }
   function refreshCommentTimes() {
     if (document.hidden || issuePopup.hidden) return;
@@ -1932,7 +2033,7 @@
       else editComment(item, issueId, sidebar);
     }));
     if (kind === 'issue' && canShareIssue(item)) menu.append(action('Copy magic link', () => copyIssueReviewLink(item, trigger)));
-    if (kind === 'issue' && item.target.selector && !item.target.text_change) menu.append(action('Make page note', () => withIdentity(() => saveIssueTarget(item, pageNoteTarget(), trigger))));
+    if (kind === 'issue' && item.target.selector && !item.target.text_change) menu.append(action('Make page note', () => withIdentity(() => saveIssueTarget(item, pageNoteTarget()))));
     if (editable && c.privateNotes) {
       if (selected?.visibility === 'private' && kind !== 'issue') menu.append(el('small', { class: 'note-action-hint' }, 'Make the issue public first to share a note.'));
       else menu.append(action(isPrivate ? 'Make public' : 'Make private', () => runNoteAction({ kind, item, issueId, sidebar, action: isPrivate ? 'public' : 'private' }, trigger), false, kind === 'issue' ? { 'data-tooltip-shortcut': 'P', 'aria-keyshortcuts': 'P' } : {}));
@@ -1963,6 +2064,8 @@
     if (trigger) runNoteAction({ kind: 'issue', item: issue, issueId: issue.id, sidebar, action: 'delete', keyboard: true, session: uiSession }, trigger);
   }
   function paintIssuePrivacy(id, visibility) {
+    const pin = pins.querySelector(`[data-pin-issue="${id}"]`) || pageNotePins.querySelector(`[data-pin-issue="${id}"]`);
+    if (pin) paintStickyMeta(pin, pin.feedbackpressIssue);
     const row = panel.querySelector(`[data-issue="${id}"]`);
     if (row) {
       row.dataset.visibility = visibility;
@@ -2048,6 +2151,7 @@
     return el('div', { class: 'thread-comment private-note', 'data-note': note.id, 'data-self': self, 'aria-description': self ? 'Written by current reviewer' : null, 'data-visibility': 'private' }, el('div', { class: 'comment-copy' }, editor, byline));
   }
   function renderIssue() {
+    stopIssueReturn();
     deferredIssueRender = false;
     closeMentionMenu();
     const issue = selected; const threadScroll = stylesReady && previewIssueId === issue.id ? issuePopup.querySelector('.issue-thread')?.scrollTop || 0 : threadScrolls.get(issue.id) || 0; issuePopup.dataset.status = issue.status; issuePopup.dataset.visibility = pendingPrivacy.get(issue.id) || issue.visibility || 'shared';
@@ -2077,7 +2181,7 @@
       queued.replaceChildren(...files.map((file, index) => el('div', { class: 'attached-file' }, el('small', {}, file.name), button(icon('close'), () => {
         files.splice(index, 1);
         renderQueued();
-      }, { class: 'fp-icon-button', 'aria-label': 'Remove ' + file.name })))); positionDraft();
+      }, { class: 'fp-icon-button', 'aria-label': 'Remove ' + file.name })))); if (queued.isConnected) positionDraft();
     }
     const input = el('input', { type: 'file', name: 'files', multiple: true, class: 'visually-hidden', accept: attachmentAccept, 'aria-label': 'Issue attachments' });
     input.addEventListener('change', () => {
@@ -2102,7 +2206,7 @@
       });
     } }, issue.visibility === 'private' ? el('small', { class: 'subtle' }, 'Replies in this private issue are visible only to you.') : null, el('div', { class: 'composer-field reply-field' }, mentionField(reply, 'reply:' + issue.id, [], () => issue.visibility !== 'private' && !privateReply.has(issue.id)), queued, el('div', { class: 'reply-toolbar' }, attach, privateToggle, el('button', { type: 'submit', class: 'fp-primary', title: 'Send reply', 'data-tooltip-shortcut': submitShortcut }, 'Reply'))), input));
     issuePopup.append(button(icon('resize'), () => {}, { class: 'popup-resize', 'aria-label': 'Resize issue window', 'aria-description': 'Drag to resize. Arrow keys change size; Shift changes it faster. Home resets size.', 'aria-keyshortcuts': 'ArrowUp ArrowDown ArrowLeft ArrowRight Home' }));
-    issuePopup.hidden = false; positionDraft(); restoreThreadScroll();
+    issuePopup.hidden = false; drawPins(); positionDraft(); restoreThreadScroll();
   }
   const pendingForms = new WeakSet();
   async function perform(form, work) {
@@ -2370,11 +2474,12 @@
       applyTextSelection(textNode, selection);
     } else form.elements.title.focus();
   }
-  function closeDraft() { stopTextSession(); closeMentionMenu(); mentionDrafts.delete(composer.querySelector('[name=body]')?.feedbackpressMentionState?.key); draft = null; screenshot = null; composer.hidden = true; draftPin.hidden = true; tether.hidden = true; drawPins(); }
+  function closeDraft() { stopPinPress(); stopTextSession(); closeMentionMenu(); mentionDrafts.delete(composer.querySelector('[name=body]')?.feedbackpressMentionState?.key); draft = null; screenshot = null; composer.hidden = true; draftPin.hidden = true; tether.hidden = true; }
   function newDraft(target, selection = null) {
     if(!reviewAccess.can_create){message('New client tickets are paused. You can still reply to existing tickets.');return;}
     cancelLocate();
     if (busy) return;
+    returnIssueToSticky();
     imageDropJob = null; clearImageDrop();
     cancelPick(); clearAttachments(); selected = null; issuePopup.hidden = true; draft = target; draftOperation = crypto.randomUUID(); panel.hidden = !open || innerWidth < 900; updateChrome(); viewButton.setAttribute('aria-expanded', String(open));
     notice.hidden = true; drawPins(); screenshot = capture(target); renderDraft(selection);
@@ -2390,10 +2495,15 @@
   issuePopup.addEventListener('focusin', sizeInlineFields);
   function avoidPageNotes(surface, position, bounds, compact = true) {
     if (issueWindowDrag) return position;
-    const obstacles = [pageNotes, pageNoteDrop].filter(node => !node.hidden).map(node => node.getBoundingClientRect()).filter(rect => rect.width && rect.height);
+    const rail = pageNotes.getBoundingClientRect();
+    const obstacles = pageNotes.hidden ? [] : [...pageNotePins.children].map(note => {
+      const rect = (note.classList.contains('is-expanded') ? note.querySelector('.pin-number') : note).getBoundingClientRect();
+      return { left: Math.max(rect.left, rail.left), right: Math.min(rect.right, rail.right), top: Math.max(rect.top, rail.top), bottom: Math.min(rect.bottom, rail.bottom) };
+    }).filter(rect => rect.right > rect.left && rect.bottom > rect.top);
+    if (!pageNoteDrop.hidden) obstacles.push(pageNoteDrop.getBoundingClientRect());
     if (!obstacles.length) return position;
     const pin = surface === issuePopup && selected?.target.selector && targetPoint(selected);
-    if (pin) obstacles.push({ left: pin.x - 20, right: pin.x + 20, top: pin.y - 20, bottom: pin.y + 20 });
+    if (pin) obstacles.push({ left: pin.x - 22, right: pin.x + 22, top: pin.y - 22, bottom: pin.y + 22 });
     const { width, height } = surface.getBoundingClientRect(), gap = 12;
     const clear = (point, size = height) => point.x >= bounds.left && point.x + width <= bounds.right && point.y >= bounds.top && point.y + size <= bounds.bottom && obstacles.every(rect => point.x + width + gap <= rect.left || point.x >= rect.right + gap || point.y + size + gap <= rect.top || point.y >= rect.bottom + gap);
     if (clear(position)) return position;
@@ -2411,6 +2521,20 @@
         const fittedHeight = surface.getBoundingClientRect().height;
         const point = { x: Math.max(bounds.left, Math.min(position.x, bounds.right - width)), y: above >= below ? bounds.top : bounds.bottom - fittedHeight };
         if (clear(point, fittedHeight)) return point;
+      }
+    }
+    if (surface === issuePopup && selected && !selected.target.selector) {
+      const selectedPin = pageNotePins.querySelector(`[data-pin-issue="${selected.id}"] .pin-number`);
+      const rect = selectedPin?.getBoundingClientRect();
+      if (rect) {
+        // A full mobile stack may leave no room for the card. Protect its own pin
+        // without shrinking or re-centering any of the notes.
+        const above = rect.top - gap - bounds.top, below = bounds.bottom - rect.bottom - gap;
+        if (Math.max(above, below) >= 200) {
+          surface.style.maxHeight = Math.min(height, Math.max(above, below)) + 'px';
+          const fittedHeight = surface.getBoundingClientRect().height;
+          return { x: Math.max(bounds.left, Math.min(position.x, bounds.right - width)), y: above >= below ? rect.top - gap - fittedHeight : rect.bottom + gap };
+        }
       }
     }
     // On cramped viewports controls remain above the card so pins can still be dragged.
@@ -2519,6 +2643,7 @@
     return captureScript;
   }
   async function capture(target) {
+    let timeout;
     try {
       const width = innerWidth, height = innerHeight;
       const scale = pageFit?.scale || 1, offset = pageFit && sidebarSide === 'left' ? 400 : 0;
@@ -2543,7 +2668,7 @@
           if (clone) for (const [property, value] of video.styles) clone.style.setProperty(property, value);
         }
         if (scale !== 1) doc.defaultView.scrollTo({ left: x, top: y, behavior: 'instant' });
-      } }), new Promise((_, reject) => setTimeout(() => reject(new Error('Capture timed out')), 12000))]);
+      } }), new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error('Capture timed out')), 12000); })]);
       if (point) {
         // Stamp the original click, independent of later layout changes and UI pin clamping.
         const context = canvas.getContext('2d');
@@ -2554,9 +2679,10 @@
         context.shadowColor = 'transparent'; context.beginPath(); context.arc(point.x, point.y, 3, 0, Math.PI * 2); context.fillStyle = '#ffffff'; context.fill();
         context.restore();
       }
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      return blob && blob.size <= c.maxBytes ? new File([blob], 'screenshot.png', { type: 'image/png' }) : null;
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .88));
+      return blob?.type === 'image/jpeg' && blob.size <= c.maxBytes ? new File([blob], 'screenshot.jpg', { type: blob.type }) : null;
     } catch (_) { return null; }
+    finally { clearTimeout(timeout); }
   }
   function selector(node, useIds = true) {
     const parts = [];
@@ -2569,17 +2695,57 @@
     }
     return parts.join(' > ') || 'body';
   }
-  function startPick(textOnly = false) { if (!reviewAccess.can_create) {message('New client tickets are paused. You can still reply to existing tickets.');return;} if (busy) return; textPicking = textOnly === true; for(const [node,preview] of textPreviews) restoreTextPreview(node,preview); cancelLocate(); captureListScroll(); issueRequest++; openingIssue = 0; clearAttachments(); selected = null; issuePopup.hidden = true; closeDraft(); identity.hidden = true; picking = true; updatePlacementCursor(); panel.hidden = !open || innerWidth < 900; updateChrome(); drawPins(); message(textPicking?'Select a text block to edit. T exits; Escape closes review.':'Click an element, or press P for page feedback. C exits placement; Escape closes review.'); }
+  function startPick(textOnly = false) { if (!reviewAccess.can_create) {message('New client tickets are paused. You can still reply to existing tickets.');return;} if (busy) return; returnIssueToSticky(); textPicking = textOnly === true; for(const [node,preview] of textPreviews) restoreTextPreview(node,preview); cancelLocate(); captureListScroll(); issueRequest++; openingIssue = 0; clearAttachments(); selected = null; issuePopup.hidden = true; closeDraft(); identity.hidden = true; picking = true; updatePlacementCursor(); panel.hidden = !open || innerWidth < 900; updateChrome(); drawPins(); message(textPicking?'Select a text block to edit. T exits; Escape closes review.':'Click an element, or press P for page feedback. C exits placement; Escape closes review.'); }
   function stopPlacement() {
     uiSession++; issueRequest++; openingIssue = 0; cancelPick(); closeDraft(); identity.hidden = true; notice.hidden = true;
     prepareListReveal(); panel.hidden = !open; updateChrome(); if (open) render(); drawPins();
   }
+  function placementPinArtwork(ink) {
+    const svg = pinArtwork(), ns = 'http://www.w3.org/2000/svg';
+    svg.setAttribute('class', 'placement-art');
+    for (const [key, value] of Object.entries({ width: 110, height: 124, viewBox: '-20 -92 200 225.455' })) svg.setAttribute(key, value);
+    svg.style.setProperty('--status-ink', ink);
+    const shape = (tag, attrs) => { const node = document.createElementNS(ns, tag); for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value); return node; };
+    const body = svg.querySelector('[data-pin-part=body]'), head = svg.querySelector('[data-pin-part=head]'), shadow = svg.querySelector('[data-pin-part=shadow]');
+    const assembly = shape('g', { 'data-placement-part': 'pin' });
+    body.before(assembly); assembly.append(body, head);
+    // Coordinates are in the sourced artwork's local space (2.8354× the viewBox).
+    assembly.style.transform = 'translate(11.9913px, -22.5718px)';
+    const cast = shape('g', { 'data-placement-part': 'shadow', style: 'transform-box:fill-box;transform-origin:center;transform:scale(1.16);opacity:.45' });
+    shadow.before(cast); cast.append(shadow);
+    const steelId = svg.querySelector('[id]').id + '-steel';
+    const steel = shape('linearGradient', { id: steelId, gradientUnits: 'userSpaceOnUse', x1: 84.5, y1: 9.3, x2: 88.9, y2: 11.7 });
+    for (const [offset, color] of [[0, '#49535e'], [.22, '#c0c9d1'], [.48, '#ffffff'], [.68, '#a4afb9'], [1, '#56616c']]) steel.append(shape('stop', { offset, 'stop-color': color }));
+    svg.querySelector('defs').append(steel);
+    const needle = shape('path', { 'data-placement-part': 'needle', d: 'M87.8 1.8L92.2 4.2L77.1 30.1L71 37L73.5 28.1Z', fill: 'url(#' + steelId + ')', stroke: '#47525d', 'stroke-width': .65, 'stroke-linejoin': 'round' });
+    svg.querySelector('defs').after(needle);
+    return svg;
+  }
+  function stopPinPress() {
+    const job = placementPress; if (!job) return;
+    placementPress = null; job.animations.forEach(animation => animation.cancel()); job.node.remove(); draftPin.style.visibility = '';
+  }
+  function pressPlacementPin(event) {
+    if (!placementCursorSvg || !draft?.selector || !event.detail || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    stopPinPress();
+    const svg = placementCursorSvg.cloneNode(true);
+    const node = el('span', { class: 'placement-press', 'aria-hidden': 'true', style: `left:${event.clientX - 50}px;top:${event.clientY - 71}px` }, svg);
+    root.append(node); draftPin.style.visibility = 'hidden';
+    const options = { duration: 320, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'forwards' };
+    const animations = [
+      svg.querySelector('[data-placement-part=pin]').animate([{ transform: 'translate(11.9913px, -22.5718px)' }, { transform: 'translate(0, 0)' }], options),
+      svg.querySelector('[data-placement-part=shadow]').animate([{ transform: 'scale(1.16)', opacity: .45 }, { transform: 'scale(1)', opacity: 1 }], options),
+      svg.querySelector('[data-placement-part=needle]').animate([{ opacity: 1 }, { opacity: 1, offset: .6 }, { opacity: 0 }], options)
+    ];
+    const job = placementPress = { node, animations };
+    Promise.all(animations.map(animation => animation.finished)).then(() => { if (placementPress === job) stopPinPress(); }).catch(() => {});
+  }
   function updatePlacementCursor() {
     if (!picking) { placementCursorStyle.textContent = ''; return; }
     if (textPicking) { placementCursorStyle.textContent='html,body,body *:not(#feedbackpress-root){cursor:text!important}#feedbackpress-root{cursor:auto!important}';return; }
-    const tokens = getComputedStyle(host), ink = tokens.getPropertyValue('--fp-todo-ink').trim(), surface = tokens.getPropertyValue('--fp-surface').trim();
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="${ink}" stroke="${surface}" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="${surface}"/></svg>`;
-    const cursor = ink && surface ? `url("data:image/svg+xml,${encodeURIComponent(svg)}") 16 16, crosshair` : 'crosshair';
+    const ink = getComputedStyle(host).getPropertyValue('--fp-todo-ink').trim();
+    placementCursorSvg = ink ? placementPinArtwork(ink) : null;
+    const cursor = placementCursorSvg ? `url("data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(placementCursorSvg))}") 50 71, crosshair` : 'crosshair';
     placementCursorStyle.textContent = `html, body, body *:not(#feedbackpress-root){cursor:${cursor}!important}#feedbackpress-root{cursor:auto!important}`;
   }
   function cancelPick() { picking = false; updatePlacementCursor(); highlight.hidden = true; }
@@ -2602,9 +2768,10 @@
     }
     const selection = selectedPageText();
     if (selection?.node === target && suggestSelection(selection)) return;
-    const anchor = makeTarget(target, event.clientX, event.clientY); if (anchor) newDraft(anchor);
+    const anchor = makeTarget(target, event.clientX, event.clientY); if (anchor) { newDraft(anchor); pressPlacementPin(event); }
   }, true);
   function dismissInterface() {
+    returnIssueToSticky();
     deferredIssueRender = deferredListRender = false;
     setEnvironments(false); setSharing(false, false);
     finishIssueWindowDrag();
@@ -2801,7 +2968,7 @@
   }
   function targetPoint(issue, resolved = resolveTarget(issue)) {
     if (!issue.target.selector) {
-      const pin = pageNotePins.querySelector(`[data-pin-issue="${issue.id}"]`), rect = pin ? pin.getBoundingClientRect() : { left: parseFloat(pageNoteDrop.style.left) || 12, top: parseFloat(pageNoteDrop.style.top) || innerHeight / 2, width: 0, height: 0 };
+      const pin = pageNotePins.querySelector(`[data-pin-issue="${issue.id}"]`), rect = pin ? pin.querySelector('.pin-number').getBoundingClientRect() : { left: parseFloat(pageNoteDrop.style.left) || 12, top: parseFloat(pageNoteDrop.style.top) || innerHeight / 2, width: 0, height: 0 };
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     }
     if (!resolved) return null;
@@ -2944,6 +3111,10 @@
     if (issuePopup.hasPointerCapture(drag.pointer)) issuePopup.releasePointerCapture(drag.pointer);
     positionDraft();
   }
+  window.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || !event.isPrimary || !selected || issuePopup.hidden || busy || lightbox.open || picking || draft || pinDrag || issueWindowDrag || event.composedPath().includes(host)) return;
+    closeIssue();
+  }, true);
   issuePopup.addEventListener('pointerdown', event => {
     const resize = Boolean(event.target.closest('.popup-resize'));
     if (event.button !== 0 || busy || lightbox.open) return;
@@ -3064,26 +3235,31 @@
   function positionPageNotes() {
     const viewport = window.visualViewport, panelRect = panel.getBoundingClientRect();
     const left = !panel.hidden && innerWidth >= 900 && sidebarSide === 'left' ? panelRect.right : viewport?.offsetLeft || 0;
-    const top = (viewport?.offsetTop || 0) + (viewport?.height || innerHeight) / 2;
-    Object.assign(pageNotes.style, { left: left + 12 + 'px', top: top + 'px', maxHeight: Math.max(80, (viewport?.height || innerHeight) - 120) + 'px' });
-    const stackRect = pageNotes.getBoundingClientRect();
-    pageNotes.style.top = top - stackRect.height / 2 + 'px';
-    const stackWidth = pageNotes.hidden ? 0 : Math.max(40, stackRect.width);
-    const dropLeft = left + 12 + (stackWidth ? stackWidth + 12 : 0);
+    const height = viewport?.height || innerHeight, top = viewport?.offsetTop || 0;
     const right = !panel.hidden && innerWidth >= 900 && sidebarSide === 'right' ? panelRect.left : (viewport?.offsetLeft || 0) + (viewport?.width || innerWidth);
-    Object.assign(pageNoteDrop.style, { left: dropLeft + 'px', top: top + 'px', width: Math.min(220, Math.max(80, right - dropLeft - 12)) + 'px' });
+    const dropLeft = left + 12, dropWidth = Math.min(220, Math.max(80, right - dropLeft - 12));
+    pageNoteDrop.style.width = dropWidth + 'px';
+    const dropHeight = pageNoteDrop.hidden ? 0 : pageNoteDrop.getBoundingClientRect().height;
+    const gap = !pageNotes.hidden && dropHeight ? 12 : 0;
+    const blockers = dropHeight ? [notice, launchers].filter(node => !node.hidden).map(node => node.getBoundingClientRect()).filter(rect => rect.width && rect.right > dropLeft && rect.left < dropLeft + dropWidth) : [];
+    const bottom = Math.min(top + height - 12, ...blockers.map(rect => rect.top - 12));
+    const available = dropHeight ? bottom - top - 12 : height - 120;
+    // Reserve space below the scrollable stack, clear of placement instructions and launchers.
+    const stackLimit = Math.max(36, available - dropHeight - gap);
+    Object.assign(pageNotes.style, { left: dropLeft + 'px', maxHeight: stackLimit + 'px' });
+    pageNotePins.toggleAttribute('data-scrollable', pageNotePins.scrollHeight > stackLimit + 1);
+    const stackHeight = pageNotes.hidden ? 0 : pageNotes.getBoundingClientRect().height;
+    const groupTop = dropHeight ? top + 12 + Math.max(0, (available - stackHeight - gap - dropHeight) / 2) : top + (height - stackHeight) / 2;
+    pageNotes.style.top = groupTop + 'px';
+    Object.assign(pageNoteDrop.style, { left: dropLeft + 'px', top: groupTop + stackHeight + gap + dropHeight / 2 + 'px' });
     updatePageNoteContrast();
   }
   function pageNoteDropAt(x, y) {
     const rect = pageNoteDrop.getBoundingClientRect();
     return !pageNoteDrop.hidden && x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
   }
-  async function saveIssueTarget(issue, target, control) {
-    await perform(control, async () => {
-      const updated = await (await api(`issues/${issue.id}/target`, { method: 'POST', body: { author: name, target, revision: issue.target_revision } })).json();
-      applyIssue(updated, true);
-    });
-    drawPins(); positionDraft();
+  function saveIssueTarget(issue, target) {
+    enqueueShared('target', `issues/${issue.id}/target`, { author: name, target, revision: issue.target_revision });
   }
   function dropTarget(x, y) {
     if (pageNoteDropAt(x, y)) return { target: pageNoteTarget() };
@@ -3095,12 +3271,44 @@
   }
   function beginPinDrag(event, pin, issue) {
     if (busy || lightbox.open || event.button !== 0 || !event.isPrimary) return;
-    event.preventDefault(); pin.focus({ preventScroll: true });
-    pinDrag = { pin, issue, pointer: event.pointerId, x: event.clientX, y: event.clientY, moved: false, ending: false };
+    // Pointer capture retargets clicks to the note, so retain the intended footer action.
+    pin.feedbackpressReplyClick = Boolean(event.target.closest('.sticky-replies'));
+    event.preventDefault(); pin.setAttribute('data-pointer-focus', ''); hideTooltip(); pin.focus({ preventScroll: true });
+    const badge = pin.querySelector('.pin-number').getBoundingClientRect();
+    pinDrag = { pin, issue, pointer: event.pointerId, x: event.clientX, y: event.clientY,
+      offsetX: event.clientX - badge.left - badge.width / 2, offsetY: event.clientY - badge.top - badge.height / 2,
+      pinShift: parseFloat(pin.style.getPropertyValue('--pin-offset')) || 0,
+      point: { x: event.clientX, y: event.clientY }, lastX: event.clientX, lastY: event.clientY,
+      time: performance.now(), angle: 0, frame: null, painted: false, reducedMotion: !pin.classList.contains('sticky-note') || matchMedia('(prefers-reduced-motion: reduce)').matches,
+      moved: false, ending: false };
+    pin.removeAttribute('data-drag-settling');
     pin.setPointerCapture(event.pointerId);
+  }
+  function stopPinDragMotion(drag) {
+    cancelAnimationFrame(drag.frame); drag.frame = null;
+    drag.pin.setAttribute('data-drag-settling', ''); drag.pin.style.removeProperty('--drag-sway');
+  }
+  function paintPinDrag(drag, time) {
+    if (pinDrag !== drag) return;
+    drag.frame = null;
+    const { x, y } = drag.point, elapsed = Math.max(8, Math.min(32, time - drag.time));
+    const sway = drag.reducedMotion ? 0 : Math.max(-5, Math.min(5, (x - drag.lastX) / elapsed * 6));
+    drag.angle += (sway - drag.angle) * (1 - Math.exp(-elapsed / 70));
+    if (Math.abs(drag.angle) < .02) drag.angle = 0;
+    drag.pin.style.setProperty('--drag-sway', drag.angle.toFixed(3) + 'deg');
+    if (!drag.painted || x !== drag.lastX || y !== drag.lastY) {
+      pageNoteDrop.toggleAttribute('data-over', pageNoteDropAt(x, y));
+      const drop = dropTarget(x - drag.offsetX, y - drag.offsetY); highlight.hidden = !drop?.rect;
+      drag.pin.style.left = x - drag.offsetX - drag.pinShift + 'px'; drag.pin.style.top = y - drag.offsetY + 'px';
+      if (drop?.rect) Object.assign(highlight.style, { left: drop.rect.left + 'px', top: drop.rect.top + 'px', width: drop.rect.width + 'px', height: drop.rect.height + 'px' });
+    }
+    drag.painted = true; drag.lastX = x; drag.lastY = y; drag.time = time;
+    if (!drag.ending && drag.angle) drag.frame = requestAnimationFrame(next => paintPinDrag(drag, next));
   }
   function cancelPinDrag() {
     const drag = pinDrag; if (!drag) return;
+    drag.pin.feedbackpressReplyClick = false;
+    stopPinDragMotion(drag);
     pinDrag = null; highlight.hidden = true;
     delete pageNoteDrop.dataset.dragging; delete pageNoteDrop.dataset.over;
     if (drag.pin.hasPointerCapture(drag.pointer)) drag.pin.releasePointerCapture(drag.pointer);
@@ -3117,38 +3325,45 @@
       return;
     }
     if (!identified()) { drag.moved = true; cancelPinDrag(); withIdentity(() => message('Drag the pin to its new location.')); return; }
-    drag.moved = true; notice.hidden = true; event.preventDefault(); event.stopPropagation(); hideTooltip();
-    const showingDrop = pageNoteDrop.hidden;
-    pageNoteDrop.hidden = false; pageNoteDrop.dataset.dragging = ''; positionPageNotes();
-    pageNoteDrop.querySelector('.page-note-label').textContent = 'Drop for page note';
-    pageNoteDrop.toggleAttribute('data-over', pageNoteDropAt(event.clientX, event.clientY));
-    if (showingDrop) positionDraft();
-    drag.pin.classList.add('is-dragging'); drag.pin.style.pointerEvents = 'none';
-    drag.pin.style.left = event.clientX + 'px'; drag.pin.style.top = event.clientY + 'px';
-    const drop = dropTarget(event.clientX, event.clientY); highlight.hidden = !drop?.rect;
-    if (drop?.rect) Object.assign(highlight.style, { left: drop.rect.left + 'px', top: drop.rect.top + 'px', width: drop.rect.width + 'px', height: drop.rect.height + 'px' });
+    notice.hidden = true; event.preventDefault(); event.stopPropagation(); hideTooltip();
+    if (!drag.moved) {
+      drag.moved = true; drag.pin.classList.add('is-dragging'); drag.pin.style.pointerEvents = 'none';
+      const showingDrop = pageNoteDrop.hidden;
+      pageNoteDrop.hidden = false; pageNoteDrop.dataset.dragging = ''; positionPageNotes();
+      pageNoteDrop.querySelector('.page-note-label').textContent = 'Drop for page note';
+      if (showingDrop) positionDraft();
+    }
+    drag.point = { x: event.clientX, y: event.clientY };
+    if (!drag.frame) drag.frame = requestAnimationFrame(time => paintPinDrag(drag, time));
   }, { capture: true, passive: false });
-  window.addEventListener('pointerup', async event => {
+  window.addEventListener('pointerup', event => {
     const drag = pinDrag;
     if (!drag || drag.ending || event.pointerId !== drag.pointer) return;
     if (!drag.moved) { pinDrag = null; return; }
     if (drag.issue.target.text_change) { event.preventDefault(); event.stopPropagation(); cancelPinDrag(); return; }
     drag.ending = true; event.preventDefault(); event.stopPropagation();
+    drag.pin.feedbackpressReplyClick = false;
+    cancelAnimationFrame(drag.frame);
+    drag.point = { x: event.clientX, y: event.clientY }; paintPinDrag(drag, performance.now()); stopPinDragMotion(drag);
     suppressedPin = drag.pin; setTimeout(() => { if (suppressedPin === drag.pin) suppressedPin = null; }, 500);
     if (drag.pin.hasPointerCapture(drag.pointer)) drag.pin.releasePointerCapture(drag.pointer);
-    const drop = dropTarget(event.clientX, event.clientY); highlight.hidden = true;
+    const drop = pageNoteDropAt(event.clientX, event.clientY) ? { target: pageNoteTarget() } : dropTarget(event.clientX - drag.offsetX, event.clientY - drag.offsetY); highlight.hidden = true;
     if (!drop) { cancelPinDrag(); return; }
     try {
-      await saveIssueTarget(drag.issue, { ...drop.target, ...(drag.issue.target.text_change ? {text_change:drag.issue.target.text_change} : {}) }, drag.pin);
+      saveIssueTarget(drag.issue, { ...drop.target, ...(drag.issue.target.text_change ? {text_change:drag.issue.target.text_change} : {}) });
     } finally { pinDrag = null; delete pageNoteDrop.dataset.dragging; delete pageNoteDrop.dataset.over; drawPins(); positionDraft(); }
   }, true);
   window.addEventListener('dragstart', event => { if (pinDrag) event.preventDefault(); }, true);
   window.addEventListener('pointercancel', event => { if (pinDrag && !pinDrag.ending && event.pointerId === pinDrag.pointer) cancelPinDrag(); }, true);
   window.addEventListener('click', event => { if (suppressedPin && event.composedPath().includes(suppressedPin)) { event.preventDefault(); event.stopImmediatePropagation(); suppressedPin = null; } }, true);
   function drawPins() {
+    if (cacheDenied) stopIssueReturn();
     if (pinDrag) return;
     const existing = new Map([...pins.children, ...pageNotePins.children].map(pin => [pin.dataset.pinIssue, pin])), retained = new Set();
-    const visible = pageIssues.filter(issue => filter.includes(issue.status));
+    const visible = pageIssues.map(issue => {
+      const cached = issueCache.get(issue.id)?.issue;
+      return cached && Number(cached.revision) > Number(issue.revision) ? optimisticIssue(cached) : issue;
+    }).filter(issue => filter.includes(issue.status));
     if (selected && !visible.some(issue => issue.id === selected.id)) visible.push(selected);
     syncTextPreviews(visible);
     const current = visible.filter(issue => issue.path === pagePath);
@@ -3164,35 +3379,83 @@
     positions.push(...pageOrder.map(issue => ({ issue, resolved: { approximate: false }, point: { x: 0, y: 0 } })));
     positions.forEach(({ issue, resolved, point }) => {
       if (!point) return;
+      if (issue.target.selector && selected?.id !== issue.id && (point.x < -180 || point.x > innerWidth + 180 || point.y < -180 || point.y > innerHeight + 180)) return;
       let pin = existing.get(issue.id);
       if (!pin) {
-        pin = button(String(issue.number), () => withReadAccess(() => showIssue(issue.id)));
+        pin = button('', event => {
+          const commentId = event.target.closest('.sticky-replies') || pin.feedbackpressReplyClick ? latestReply(pin.feedbackpressIssue)?.id : null;
+          pin.feedbackpressReplyClick = false;
+          return withReadAccess(() => {
+          const origin = pin.getBoundingClientRect();
+          targetIssueShortcuts(issue.id); showIssue(issue.id, false, commentId);
+          requestAnimationFrame(() => {
+            if (!pin.classList.contains('sticky-note') || selected?.id !== issue.id || issuePopup.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+            const destination = issuePopup.getBoundingClientRect();
+            issuePopup.getAnimations().forEach(animation => animation.cancel());
+            issuePopup.animate([
+              { transformOrigin: 'top left', transform: `translate(${origin.left - destination.left}px, ${origin.top - destination.top}px) scale(${origin.width / destination.width}, ${origin.height / destination.height})`, opacity: .4 },
+              { transformOrigin: 'top left', transform: 'none', opacity: 1 }
+            ], { duration: 220, easing: 'cubic-bezier(.16, 1, .3, 1)' });
+          });
+          });
+        });
+        pin.style.setProperty('--note-angle', ((Math.random() - .5) * 3).toFixed(2) + 'deg');
+        pin.append(el('span', { class: 'sticky-sheet', 'aria-hidden': 'true' }, el('span', { class: 'sticky-paper' })), el('span', { class: 'sticky-content', 'aria-hidden': 'true' }, el('span', { class: 'sticky-title' }), el('span', { class: 'sticky-meta' }, el('span', { class: 'sticky-privacy', hidden: true }, icon('lock'), 'Private'), el('span', { class: 'sticky-replies', hidden: true }, icon('reply'), el('span', { class: 'sticky-reply-count' })))), el('span', { class: 'pin-number', 'aria-hidden': 'true' }, pinArtwork(), el('span', { class: 'pin-cap' })));
+        pin.querySelector('.sticky-meta').prepend(el('span', { class: 'sticky-author' }));
+        pin.addEventListener('blur', () => pin.removeAttribute('data-pointer-focus'));
+        pin.addEventListener('keydown', event => {
+          const latest = latestReply(pin.feedbackpressIssue);
+          if (event.key !== 'End' || !latest) return;
+          event.preventDefault(); event.stopPropagation();
+          withReadAccess(() => { targetIssueShortcuts(pin.feedbackpressIssue.id); showIssue(pin.feedbackpressIssue.id, false, latest.id); });
+        });
+        pin.addEventListener('keydown', () => pin.removeAttribute('data-pointer-focus'));
         pin.dataset.pinIssue = issue.id; pin.addEventListener('pointerdown', event => beginPinDrag(event, pin, pin.feedbackpressIssue)); pins.append(pin);
       }
       const pageNote = !issue.target.selector, container = pageNote ? pageNotePins : pins;
       if (pin.parentElement !== container) container.append(pin);
       retained.add(issue.id); pin.feedbackpressIssue = issue; pin.style.pointerEvents = '';
-      const className = 'pin ' + (pageNote ? 'page-note-pin ' : '') + (String(issue.number).length > 4 ? 'is-wide ' : '') + issue.status + (selected?.id === issue.id ? ' is-selected' : '');
+      pin.removeAttribute('data-drag-settling');
+      const sticky = markerStyle === 'sticky';
+      const className = 'pin ' + (sticky ? 'sticky-note ' : 'classic-pin ') + (pageNote ? 'page-note-pin ' : '') + (String(issue.number).length > 4 ? 'is-wide ' : '') + issue.status + (selected?.id === issue.id ? ' is-selected' : '') + (sticky && selected?.id === issue.id && !issuePopup.hidden ? ' is-expanded' : '');
+      const restoringPaper = pin.classList.contains('is-expanded') && !className.includes('is-expanded');
       if (pin.className !== className) pin.className = className;
-      if (pin.textContent !== String(issue.number)) pin.textContent = String(issue.number);
+      if (restoringPaper || pin.classList.contains('is-expanded')) {
+        pin.feedbackpressReturn?.forEach(animation => animation.cancel()); pin.feedbackpressReturn = null;
+        if (sticky && restoringPaper && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const animations = pin.feedbackpressReturn = [...pin.querySelectorAll('.sticky-sheet, .sticky-content')].map(node => node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, delay: 80, easing: 'ease-out', fill: 'backwards' }));
+          Promise.allSettled(animations.map(animation => animation.finished)).then(() => { if (pin.feedbackpressReturn === animations) pin.feedbackpressReturn = null; });
+        }
+      }
+      const number = pin.querySelector('.pin-cap'), title = pin.querySelector('.sticky-title');
+      if (number.textContent !== String(issue.number)) number.textContent = String(issue.number);
+      number.parentElement.style.setProperty('--pin-width', (36 + Math.max(0, String(issue.number).length - 3) * 10) + 'px');
+      const heading = issue.title || issue.body || 'Untitled feedback';
+      if (title.textContent !== heading) title.textContent = heading;
+      paintStickyMeta(pin, issue);
       pin.setAttribute('aria-label', `Issue ${issue.number}, ${labels[issue.status]}: ${(issue.title || issue.body).slice(0, 90)}`);
       pin.dataset.tooltip = (issue.title || issue.body || 'Issue ' + issue.number).slice(0, 120);
       if (pageNote) { pin.setAttribute('aria-label', 'Page note ' + issue.number + ', ' + labels[issue.status] + ': ' + (issue.title || issue.body).slice(0, 90)); pin.dataset.tooltipNote = 'Page note'; }
       else if (resolved.approximate) pin.dataset.tooltipNote = 'Approximate location';
       else delete pin.dataset.tooltipNote;
       pin.toggleAttribute('data-text-change', Boolean(issue.target.text_change));
-      pin.dataset.approximate = String(resolved.approximate); pin.style.left = pageNote ? '' : `${point.x}px`; pin.style.top = pageNote ? '' : `${point.y}px`;
+      const viewport = window.visualViewport, viewportLeft = viewport?.offsetLeft || 0, viewportRight = viewportLeft + (viewport?.width || innerWidth);
+      // Keep the paper readable at the edge without moving its saved numbered anchor.
+      const noteX = sticky && !pageNote && point.x >= viewportLeft && point.x <= viewportRight
+        ? Math.max(viewportLeft + 88, Math.min(point.x, viewportRight - 88)) : point.x;
+      pin.style.setProperty('--pin-offset', pageNote ? '0px' : `${point.x - noteX}px`);
+      pin.dataset.approximate = String(resolved.approximate); pin.style.left = pageNote ? '' : `${noteX}px`; pin.style.top = pageNote ? '' : `${point.y}px`;
     });
     for (const [id, pin] of existing) if (!retained.has(id)) pin.remove();
     pageOrder.forEach((issue, index) => { const pin = pageNotePins.querySelector(`[data-pin-issue="${issue.id}"]`); if (pin && pageNotePins.children[index] !== pin) pageNotePins.insertBefore(pin, pageNotePins.children[index] || null); });
     positionPageNotes();
   }
   let frame = null;
-  const redraw = () => { if (frame) return; frame = requestAnimationFrame(() => { frame = null; if (open) panel.hidden = innerWidth < 900 && (picking || Boolean(draft) || selected && !issuePopup.hidden); updateChrome(); drawPins(); positionDraft(); }); };
+  const redraw = () => { if (frame) return; frame = requestAnimationFrame(() => { frame = null; if (open) panel.hidden = innerWidth < 900 && (picking || Boolean(draft) || selected && !issuePopup.hidden); updateChrome(); if (pinDrag?.moved) positionPageNotes(); drawPins(); positionDraft(); }); };
   const refreshPageFit = () => { if (pageFit) pageFitDirty = true; redraw(); };
   new ResizeObserver(() => positionDraft()).observe(issuePopup);
   new ResizeObserver(() => positionDraft()).observe(composer);
-  new ResizeObserver(() => { updateChrome(); positionDraft(); }).observe(toolbar);
+  new ResizeObserver(() => { updateChrome(); if (!pageNoteDrop.hidden) positionPageNotes(); positionDraft(); }).observe(toolbar);
   addEventListener('scroll', redraw, { passive: true }); addEventListener('resize', redraw);
   addEventListener('load', refreshPageFit);
   function scrollStyleOnly(record) {
@@ -3212,6 +3475,8 @@
     try {
       const font = new FontFace('FeedbackPress Inter', `url("${new URL('fonts/InterVariable.woff2', new URL(c.css, document.baseURI)).href}")`, { weight: '100 900', display: 'swap' });
       document.fonts.add(font); font.load().then(redraw).catch(() => {});
+      const noteFont = new FontFace('Pushpin Nunito', `url("${new URL('fonts/NunitoVariable.woff2', new URL(c.css, document.baseURI)).href}")`, { weight: '400 800', display: 'swap' });
+      document.fonts.add(noteFont); noteFont.loaded.then(redraw).catch(() => {});
     } catch (_) { /* System sans remains available when a browser cannot load the bundled font. */ }
   }
   document.fonts?.ready.then(() => { refreshPageFit(); queueScrollCues(); });
@@ -3219,7 +3484,7 @@
   window.visualViewport?.addEventListener('scroll', redraw);
   const sharedJobs = new Map(), ownRevisions = new Map(), transportFailures = new WeakMap();
   const revisionsKey = cacheKey + ':revisions';
-  function persistRevisions() { try { sessionStorage.setItem(revisionsKey, JSON.stringify([...ownRevisions].filter(([id]) => !privateIssueIds.has(id)).map(([id, values]) => [id, [...values]]))); } catch (_) {} }
+  function persistRevisions() { try { sessionStorage.setItem(revisionsKey, JSON.stringify([...ownRevisions].filter(([id]) => !privateIssueIds.has(id.replace(/^target:/, ''))).map(([id, values]) => [id, [...values]]))); } catch (_) {} }
   try { for (const [id, revisions] of JSON.parse(sessionStorage.getItem(revisionsKey) || '[]')) ownRevisions.set(id, new Map(revisions)); } catch (_) {}
   let textTail = Promise.resolve();
   const journalKey = cacheKey + ':work', journal = new Map();
@@ -3237,25 +3502,33 @@
     request.onupgradeneeded = () => request.result.createObjectStore('jobs', { keyPath: 'id' });
     request.onsuccess = () => resolve(request.result); request.onerror = () => resolve(null);
   });
-  const storedFileBytes = new WeakMap();
-  async function storeJob(job, remove = false) {
-    if (job.private) return;
+  const storedFileBytes = new WeakMap(), jobStorageWrites = new Map();
+  function storeJob(job, remove = false) {
+    if (job.private) return Promise.resolve();
     job.updatedAt = Math.max(Date.now(), (job.updatedAt || 0) + 1);
-    if (remove) journal.delete(job.id); else journal.set(job.id, { ...job, files: [], missingFiles: job.files.length || job.missingFiles || 0 });
+    const snapshot = { ...job, files: job.files.map(item => ({ ...item })) };
+    if (remove) journal.delete(job.id); else journal.set(job.id, { ...snapshot, files: [], missingFiles: snapshot.files.length || snapshot.missingFiles || 0 });
     try { sessionStorage.setItem(journalKey, JSON.stringify([...journal.values()])); } catch (_) {}
-    const db = await workDatabase;
-    if (!db) return;
-    // Persist bytes rather than File handles: WebKit cannot reliably clone them into IndexedDB.
-    const persisted = remove ? null : { ...job, files: await Promise.all(job.files.map(async item => {
-      if (!storedFileBytes.has(item.file)) storedFileBytes.set(item.file, item.file.arrayBuffer());
-      return { ...item, file: { bytes: await storedFileBytes.get(item.file), name: item.file.name, type: item.file.type, size: item.file.size, lastModified: item.file.lastModified } };
-    })) };
-    if (job.private) return;
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction('jobs', 'readwrite');
-      if (remove) transaction.objectStore('jobs').delete(job.id); else transaction.objectStore('jobs').put(persisted);
-      transaction.oncomplete = resolve; transaction.onerror = event => reject(new Error(event.target.error?.name === 'QuotaExceededError' ? 'Browser storage is full. Keep this page open to retry.' : 'Browser storage is unavailable. Keep this page open to retry.'));
+    // Keep an older file snapshot from overwriting a newer save or resurrecting removed work.
+    const write = (jobStorageWrites.get(job.id) || Promise.resolve()).catch(() => {}).then(async () => {
+      const db = await workDatabase;
+      if (!db || job.private) return;
+      const persisted = remove ? null : { ...snapshot, files: await Promise.all(snapshot.files.map(async item => {
+        if (!storedFileBytes.has(item.file)) storedFileBytes.set(item.file, item.file.arrayBuffer());
+        return { ...item, file: { bytes: await storedFileBytes.get(item.file), name: item.file.name, type: item.file.type, size: item.file.size, lastModified: item.file.lastModified } };
+      })) };
+      if (job.private) return;
+      await new Promise((resolve, reject) => {
+        const transaction = db.transaction('jobs', 'readwrite');
+        if (remove) transaction.objectStore('jobs').delete(job.id); else transaction.objectStore('jobs').put(persisted);
+        transaction.oncomplete = resolve;
+        transaction.onabort = transaction.onerror = event => reject(new Error(event.target.error?.name === 'QuotaExceededError' ? 'Browser storage is full. Keep this page open to retry.' : 'Browser storage is unavailable. Keep this page open to retry.'));
+      });
     });
+    jobStorageWrites.set(job.id, write);
+    const clear = () => { if (jobStorageWrites.get(job.id) === write) jobStorageWrites.delete(job.id); };
+    write.then(clear, clear);
+    return write;
   }
   function makeJobPrivate(job) {
     job.private = true; journal.delete(job.id);
@@ -3271,6 +3544,7 @@
         result = comment === issue.id ? { ...result, body: job.body.body, mentions: job.body.mentions || [], ...(job.body.title !== undefined ? { title: job.body.title } : {}), ...(job.body.proposed_text !== undefined ? {target:{...result.target,text_change:{...result.target.text_change,proposed:job.body.proposed_text}}} : {}), pending_edit: true } : { ...result, activity: result.activity.map(event => event.id === comment ? { ...event, payload: { ...event.payload, body: job.body.body, mentions: job.body.mentions || [], pending_edit: true } } : event) };
       }
       if (job.kind === 'status') result = { ...result, status: job.body.status };
+      if (job.kind === 'target') result = { ...result, target: job.body.target };
       if (job.kind === 'reply' && !result.activity.some(event => event.id === job.id)) result = { ...result, activity: [...result.activity, { id: job.id, kind: 'reply', created_at: job.createdAt, payload: { body: job.body.body, mentions: job.body.mentions || [], author: job.body.author || c.userName, author_id: actorId, pending: true } }] };
     }
     return result;
@@ -3290,9 +3564,9 @@
         (!panel.hidden ? sidebarSettings.querySelector('input:checked:not(:disabled),button:not([hidden]):not(:disabled)') : !issuePopup.hidden ? issuePopup.querySelector('[aria-label="Dismiss issue"]') : viewButton)?.focus();
       }, { class: 'fp-icon-button work-dismiss', 'aria-label': 'Dismiss notification' }) : el('span', { class: 'work-indicator', 'aria-hidden': 'true' }, job.phase === 'done' ? icon('check') : null);
       return el('div', { class: 'work-item', 'data-state': job.error ? 'error' : job.phase, role: 'status' }, indicator, el('span', {}, label),
-        job.error ? button('Retry', () => withIdentity(() => { delete job.error; if (job.retry) job.retry(); else executeJob(job); })) : null,
+        job.error ? button('Retry', () => withIdentity(() => { if (job.retry) { delete job.error; job.retry(); } else executeJob(job); })) : null,
         job.error && job.missingFiles ? el('input', { type: 'file', multiple: true, 'aria-label': 'Reattach interrupted files', onchange: event => { job.files = [...event.target.files].map(file => ({ file, key: crypto.randomUUID(), screenshot: false })); job.missingFiles = 0; delete job.error; executeJob(job); } }) : null,
-        job.error && !job.private && job.phase === 'text' && job.kind !== 'status' ? button('Restore draft', () => restoreJob(job).catch(error => message(error.message))) : null,
+        job.error && !job.private && job.phase === 'text' && ['create', 'edit', 'reply'].includes(job.kind) ? button('Restore draft', () => restoreJob(job).catch(error => message(error.message))) : null,
         job.phase === 'done' ? button('Dismiss', () => { sharedJobs.delete(job.id); renderJobs(); }, { class: 'fp-quiet' }) : null);
     }));
   }
@@ -3308,17 +3582,24 @@
     if (open) render(); drawPins();
   }
   function enqueueShared(kind, path, body, files = [], capturePromise = null, key = crypto.randomUUID()) {
-    const job = { id: key, scope: cacheKey, kind, path, body, files: files.map(file => ({ file, key: crypto.randomUUID(), screenshot: false })), phase: 'text', issueId: kind === 'create' ? null : path.split('/')[1], issuePath: kind === 'create' ? body.path : (issueCache.get(path.split('/')[1])?.issue.path || selected?.path || pagePath), createdAt: new Date().toISOString(), capturePending: Boolean(capturePromise) };
-    const current = issueCache.get(job.issueId)?.issue || (selected?.id === job.issueId ? selected : null);
+    const issueId = kind === 'create' ? null : path.split('/')[1];
+    const current = issueCache.get(issueId)?.issue || (selected?.id === issueId ? selected : null) || issues.find(issue => issue.id === issueId) || pageIssues.find(issue => issue.id === issueId);
+    const job = { id: key, scope: cacheKey, kind, path, body, files: files.map(file => ({ file, key: crypto.randomUUID(), screenshot: false })), phase: 'text', issueId, issuePath: kind === 'create' ? body.path : current?.path || pagePath, createdAt: new Date().toISOString(), capturePending: Boolean(capturePromise) };
     job.private = current?.visibility === 'private' || (kind === 'edit' && current?.activity.some(event => event.id === path.split('/')[3] && event.payload.visibility === 'private'));
     sharedJobs.set(job.id, job); showPendingCreate(job); renderJobs();
-    if (job.issueId) { const current = issueCache.get(job.issueId)?.issue || selected; if (current) applyIssue(current, false, kind === 'reply' ? { from: job.id, to: job.id } : null); }
+    if (current) applyIssue(current, false, kind === 'reply' ? { from: job.id, to: job.id } : null);
     if (kind === 'reply') revealThreadEntry(job.issueId, job.id);
     executeJob(job, capturePromise); return job;
   }
   async function executeJob(job, capturePromise = null) {
     // running is kept outside the persisted descriptor so navigation can resume interrupted work.
     const running = executingJobs.has(job.id); if (running) return; executingJobs.add(job.id); delete job.dismissed; renderJobs();
+    if (job.error) {
+      delete job.error;
+      const current = issueCache.get(job.issueId)?.issue;
+      if (current && job.phase === 'text') applyIssue(current);
+      renderJobs();
+    }
     let refreshIssue = job.phase !== 'text';
     try {
       await storeJob(job);
@@ -3327,8 +3608,9 @@
           if (job.kind === 'status') { await new Promise(resolve => setTimeout(resolve, 120)); if (pageLeaving) return; }
           if (!job.sentBody) {
             job.sentBody = { ...job.body };
+            if (job.kind === 'target') job.baseRevision = issueCache.get(job.issueId)?.issue.revision;
             if (job.sentBody.revision) {
-              const revisions = ownRevisions.get(job.issueId);
+              const revisions = ownRevisions.get(job.kind === 'target' ? 'target:' + job.issueId : job.issueId);
               for (let depth = 0; depth < 200 && revisions?.has(String(job.sentBody.revision)); depth++) {
                 const next = revisions.get(String(job.sentBody.revision)); if (String(next) === String(job.sentBody.revision)) break; job.sentBody.revision = next;
               }
@@ -3337,8 +3619,13 @@
           }
           const saved = await (await api(job.path, { method: 'POST', body: job.sentBody, requestId: job.id })).json();
           if (job.sentBody.revision) {
-            if (!ownRevisions.has(job.issueId)) ownRevisions.set(job.issueId, new Map());
-            const revisions = ownRevisions.get(job.issueId); revisions.set(String(job.sentBody.revision), saved.revision);
+            const revisionKey = job.kind === 'target' ? 'target:' + job.issueId : job.issueId;
+            if (!ownRevisions.has(revisionKey)) ownRevisions.set(revisionKey, new Map());
+            const revisions = ownRevisions.get(revisionKey); revisions.set(String(job.sentBody.revision), job.kind === 'target' ? saved.target_revision : saved.revision);
+            if (job.kind === 'target' && Number(saved.revision) === Number(job.baseRevision) + 1) {
+              if (!ownRevisions.has(job.issueId)) ownRevisions.set(job.issueId, new Map());
+              ownRevisions.get(job.issueId).set(String(job.baseRevision), saved.revision);
+            }
             while (revisions.size > 20) revisions.delete(revisions.keys().next().value);
             while (ownRevisions.size > 200) ownRevisions.delete(ownRevisions.keys().next().value);
             if (!job.private) persistRevisions();
@@ -3378,7 +3665,7 @@
       if (pageLeaving) return;
       if (error.feedbackpressTransport) transportFailures.set(job, performance.now()); else transportFailures.delete(job);
       job.error = error.message; await storeJob(job).catch(() => {}); renderJobs();
-      if (job.kind === 'status' || job.kind === 'edit') { const current = issueCache.get(job.issueId)?.issue; if (current) applyIssue(current); }
+      if (['status', 'edit', 'target'].includes(job.kind)) { const current = issueCache.get(job.issueId)?.issue; if (current) applyIssue(current); }
     } finally { executingJobs.delete(job.id); }
   }
   function privateWork(label, work) {

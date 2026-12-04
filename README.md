@@ -38,6 +38,8 @@ The [central service plan](https://github.com/jonschr/feedbackpress/blob/main/do
 
 ## License
 
-[GPL-2.0-or-later](LICENSE). Bundled [html2canvas-pro](assets/vendor/html2canvas-pro-LICENSE.txt) and [Plugin Update Checker](vendor/plugin-update-checker/license.txt) retain their MIT licenses. [Inter](assets/fonts/LICENSE-Inter.txt) uses the SIL Open Font License.
+[GPL-2.0-or-later](LICENSE). Bundled [html2canvas-pro](assets/vendor/html2canvas-pro-LICENSE.txt) and [Plugin Update Checker](vendor/plugin-update-checker/license.txt) retain their MIT licenses. [Inter](assets/fonts/LICENSE-Inter.txt) and [Nunito](assets/fonts/LICENSE-Nunito.txt) use the SIL Open Font License.
 
 Local development checkout: `~/Local Sites/FeedbackPress Plugin`. Local Laurel Preston Hollow links directly to this development checkout. Other local copies retain packaged installations.
+
+The inline pushpin artwork is adapted from [randoogle’s Pushpin](https://openclipart.org/detail/16491/pushpin), released as CC0/public domain. See [source and license](assets/brand/LICENSE-pushpin.txt).

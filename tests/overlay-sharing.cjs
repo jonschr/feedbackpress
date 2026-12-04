@@ -51,7 +51,7 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
    }
    if(variant==='touch'){await suggestions.getByRole('option').first().tap();assert.equal(await mail.inputValue(),'existing@example.test');assert.equal(sends.length,0);await mail.fill('');}
 
-   const bounds=await panel.evaluate(n=>{const p=n.getBoundingClientRect();return [...n.querySelectorAll('.sidebar-settings button,.sidebar-option,.share-row input,.share-row button')].filter(x=>x.getBoundingClientRect().width).every(x=>{const b=x.getBoundingClientRect();return b.left>=p.left&&b.right<=p.right+.5&&b.bottom<=innerHeight})});assert.equal(bounds,true,'Footer and invite controls stay inside panel');
+   const bounds=await panel.evaluate(n=>{const p=n.getBoundingClientRect();return [...n.querySelectorAll('.sidebar-settings button,.share-row input,.share-row button')].filter(x=>x.getBoundingClientRect().width).every(x=>{const b=x.getBoundingClientRect();return b.left>=p.left&&b.right<=p.right+.5&&b.bottom<=innerHeight})});assert.equal(bounds,true,'Footer and invite controls stay inside panel');
    if(['desktop','dark-mobile','narrow','touch'].includes(variant))await panel.screenshot({path:'/tmp/feedbackpress-sharing-'+variant+'.png'});
    await copy.click();
    if(variant==='identity-changed'){await page.locator('.notice').getByText(/Your WordPress identity changed/).waitFor();assert.equal(await panel.isVisible(),false);assert.equal(await page.locator('.share-suggestions [role=option]').count(),0);assert.equal(await page.locator('.share-bar input[type=email]').inputValue(),'');assert.equal(await page.evaluate(()=>window.copied),undefined);assert.deepEqual(errors,[]);await context.close();continue;}
