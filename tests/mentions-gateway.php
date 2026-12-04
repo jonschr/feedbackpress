@@ -30,7 +30,7 @@ try {
         wp_set_current_user(0);
         $seed = mention_call('POST', '/issues', ['title' => 'Isolated mention gateway', 'body' => 'Shared fixture', 'path' => '/?page_id=7&filter=x%20y&filter=z', 'target' => ['selector' => '', 'x' => 0, 'y' => 0], 'author' => 'Mention Recipient', 'author_email' => 'mention-recipient@example.test']);
         $bank = mention_call('GET', '/mentions');
-        mention_assert(count($bank['people']) === 1 && !str_contains(wp_json_encode($bank), '@example.test'), 'Recipient bank leaked email or unrelated identities.');
+        mention_assert(count($bank['people']) === count(array_replace(FeedbackPress\Identity::users(), [FeedbackPress\Identity::id('mention-recipient@example.test') => []])) && !str_contains(wp_json_encode($bank), '@example.test'), 'Recipient bank leaked email or unrelated identities.');
         wp_set_current_user($actor);
         $body = ['revision' => $seed['revision'], 'body' => 'Please check @Mention Recipient', 'mentions' => [['id' => $bank['people'][0]['id'], 'start' => 13, 'end' => 31, 'email' => 'forged@example.test']], 'author' => 'Forged actor', 'author_email' => 'forged@example.test', 'actor' => ['email' => 'forged@example.test']];
         $key = wp_generate_uuid4();
@@ -47,7 +47,7 @@ try {
         mention_assert(end($saved['activity'])['payload']['mentions'][0]['start'] === 13, 'Cross-copy mention lost.');
         mention_assert($saved['path'] === '/?page_id=7&filter=x%20y&filter=z', 'Query parameters lost.');
         wp_set_current_user(0);
-        mention_assert(count(mention_call('GET', '/mentions')['people']) === 2, 'Guest shared commenter bank unavailable.');
+        mention_assert(count(mention_call('GET', '/mentions')['people']) === count(array_replace(FeedbackPress\Identity::users(), [FeedbackPress\Identity::id('mention-recipient@example.test') => [], FeedbackPress\Identity::id(get_userdata($actor)->user_email) => []])), 'Guest shared commenter bank unavailable.');
         mention_call('GET', '/issues/' . $f['issue'] . '/notes', [], null, 403);
     }
 } finally {
