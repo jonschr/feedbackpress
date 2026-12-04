@@ -844,3 +844,6 @@ PASS controlled Chromium: anonymous-review, review-access, private-notes, commen
 ## 0.5.12 — WordPress-only transport integration
 
 Merged released 0.5.11 mentions into the shared-client transport groundwork. PASS controlled Chromium: review-access (including guest nonce renewal and request-ID retention), anonymous-review, desktop/touch mentions, private-notes, comment-edit, note-actions, write-queue, job-restore-navigation, attachment-retry, sticky-notes, list-views, cross-page-list-position and email-verification. Notification-opening uses the current service's exported landing page and intercepted destinations. Site-user resolution, native normal/update-AJAX updater boot and WordPress.Security pass. No real feedback/mail was used. Service full verification passes 94/94; standalone routes remain disabled without configuration.
+
+
+0.5.12 publication receipt: the 154-file ZIP, manifest and checksums match committed source and anonymous public downloads before updater advancement. Service 0.1.10 is deployed without browser migration/configuration, preserving DB/media/configuration hashes. The source-linked Main Dev/Harrison runtimes report 0.5.12; the canonical feed offers 0.5.12. Full receipt and backup paths are in docs/CENTRAL-SERVICE-PLAN.md.
