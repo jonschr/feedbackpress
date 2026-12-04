@@ -836,11 +836,31 @@
   window.visualViewport?.addEventListener('scroll', hideTooltip);
   new MutationObserver(() => { if (tooltipTarget && (!tooltipTarget.isConnected || tooltipTarget.disabled || tooltipTarget.closest('[hidden]'))) hideTooltip(); queueScrollCues(); }).observe(root, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
   const pendingRequests = new Map(), fileIds = new WeakMap();
-  let syncRetryAt = 0, nonceRefresh = null;
+  let syncRetryAt = 0;
+  // WordPress is one transport; standalone hosts provide the same request contract.
+  function wordpressTransport() {
+    let nonceRefresh = null;
+    return { async request(url, options) {
+      const headers = { 'X-WP-Nonce': c.nonce, ...(c.authorId ? { 'X-FeedbackPress-Expected-Actor': c.authorId } : {}), ...(c.network ? { 'X-FeedbackPress-Network': c.network } : {}), ...options.headers };
+      const send = () => fetch(url, { credentials: 'same-origin', ...options, headers });
+      let response = await send();
+      if (response.status === 403 && !c.userName && (await response.clone().json().catch(() => ({}))).code === 'rest_cookie_invalid_nonce') {
+        if (headers['X-WP-Nonce'] === c.nonce) {
+          if (!nonceRefresh) nonceRefresh = fetch(c.api + 'review-session', { credentials: 'same-origin', cache: 'no-store' })
+            .then(async result => { const data = await result.json(); if (result.ok && data.config?.nonce && !data.config.userName && data.config.network === c.network) c.nonce = data.config.nonce; })
+            .catch(() => {}).finally(() => { nonceRefresh = null; });
+          await nonceRefresh;
+        }
+        if (headers['X-WP-Nonce'] !== c.nonce) { headers['X-WP-Nonce'] = c.nonce; response = await send(); }
+      }
+      return response;
+    } };
+  }
+  const transport = c.transport || wordpressTransport();
   let writeTail = Promise.resolve(), uploadTail = Promise.resolve(), dispatchTail = Promise.resolve(), nextWriteAt = 0;
   async function api(path, options = {}) {
     if (c.needsProfile && path !== 'identity/profile') { withIdentity(() => location.reload()); throw new Error('Enter your name and email to continue.'); }
-    const headers = { 'X-WP-Nonce': c.nonce, ...(c.authorId ? { 'X-FeedbackPress-Expected-Actor': c.authorId } : {}), ...(c.network ? { 'X-FeedbackPress-Network': c.network } : {}), ...options.headers };
+    const headers = { ...options.headers };
     const writes = options.method && options.method !== 'GET';
     if(writes&&!reviewAccess.can_create&&path==='issues')throw Error('New client tickets are paused. You can still reply to existing tickets.');
     const paced = writes && !path.startsWith('sync/');
@@ -869,7 +889,7 @@
         dispatchTail = dispatch; await dispatch;
       }
       let response;
-      try { response = await fetch(requestUrl, { credentials: 'same-origin', ...options, headers }); }
+      try { response = await transport.request(requestUrl, { ...options, headers }); }
       catch (error) { error.feedbackpressTransport = true; throw error; }
       if (response.status === 429) {
         const retry = response.headers.get('Retry-After'), seconds = Number(retry);
@@ -882,25 +902,13 @@
     const pending = paced ? (mediaWrite ? uploadTail : writeTail).catch(() => {}).then(send) : send();
     if (paced) { if (mediaWrite) uploadTail = pending.catch(() => {}); else writeTail = pending.catch(() => {}); }
     let response = await pending;
-    // WordPress rejects an expired nonce before running the route, so one retry is safe.
-    if (response.status === 403 && !c.userName && (await response.clone().json().catch(() => ({}))).code === 'rest_cookie_invalid_nonce') {
-      if (headers['X-WP-Nonce'] === c.nonce) {
-        if (!nonceRefresh) nonceRefresh = fetch(c.api + 'review-session', { credentials: 'same-origin', cache: 'no-store' })
-          .then(async result => {
-            const data = await result.json();
-            if (result.ok && data.config?.nonce && !data.config.userName && data.config.network === c.network) c.nonce = data.config.nonce;
-          }).catch(() => {}).finally(() => { nonceRefresh = null; });
-        await nonceRefresh;
-      }
-      if (headers['X-WP-Nonce'] !== c.nonce) { headers['X-WP-Nonce'] = c.nonce; response = await send(); }
-    }
     const currentActor = response.headers.get('X-FeedbackPress-Actor-Id');
     if (c.privateNotes && currentActor !== null && currentActor !== (c.authorId || '')) {
       c.privateNotes = false; ownRevisions.clear(); privateIssueIds.clear(); pendingRequests.clear(); try { sessionStorage.removeItem(revisionsKey); } catch (_) {} for (const [id,job] of sharedJobs) if (job.private) sharedJobs.delete(id); renderJobs(); privateNotes.clear(); pendingPrivacy.clear(); privateReplyCounts.clear(); replyCountRequest++; privateEditDrafts.clear(); editDrafts.clear(); replyDrafts.clear(); replyFiles.clear();
       projectCounts = null; statusCounts = null; countedStatuses.clear(); issueCache.clear(); issues = []; pageIssues = []; selected = null; collapsedPages.clear(); sharedPagePaths.clear(); collapsedDates.clear(); sharedDateKeys.clear(); cacheDenied = true; notesRequest++;
       clearAttachments(true); clearEnvironments(); clearSharing(); dismissInterface(); issuePopup.replaceChildren();
       try { sessionStorage.removeItem(cacheKey); } catch (_) {}
-      const error = new Error('Your WordPress identity changed. Reload this page to continue.'); error.status = 403; message(error.message); throw error;
+      const error = new Error('Your ' + (c.identityLabel || 'WordPress') + ' identity changed. Reload this page to continue.'); error.status = 403; message(error.message); throw error;
     }
     if (!response.ok) {
       const data = await response.json().catch(() => ({}));
@@ -2085,8 +2093,8 @@
     if (editable && c.privateNotes) {
       if (selected?.visibility === 'private' && kind !== 'issue') menu.append(el('small', { class: 'note-action-hint' }, 'Make the issue public first to share a note.'));
       else menu.append(action(isPrivate ? 'Make public' : 'Make private', () => runNoteAction({ kind, item, issueId, sidebar, action: isPrivate ? 'public' : 'private' }, trigger), false, kind === 'issue' ? { 'data-tooltip-shortcut': 'P', 'aria-keyshortcuts': 'P' } : {}));
-      menu.append(action('Delete', () => runNoteAction({ kind, item, issueId, sidebar, action: 'delete' }, trigger), true, kind === 'issue' ? { 'data-tooltip': 'Delete issue', 'data-tooltip-shortcut': /Mac|iPhone|iPad/.test(navigator.platform) ? '⌫ / ⌘⌫' : 'Backspace / Ctrl Backspace', 'aria-keyshortcuts': 'Backspace Meta+Backspace Control+Backspace' } : {}));
     }
+    if (editable && (c.canDelete ?? c.privateNotes)) menu.append(action('Delete', () => runNoteAction({ kind, item, issueId, sidebar, action: 'delete' }, trigger), true, kind === 'issue' ? { 'data-tooltip': 'Delete issue', 'data-tooltip-shortcut': /Mac|iPhone|iPad/.test(navigator.platform) ? '⌫ / ⌘⌫' : 'Backspace / Ctrl Backspace', 'aria-keyshortcuts': 'Backspace Meta+Backspace Control+Backspace' } : {}));
     menu.addEventListener('beforetoggle', event => { if (event.newState === 'open') menu.style.visibility = 'hidden'; });
     menu.addEventListener('toggle', event => {
       if (event.newState !== 'open') {
@@ -2882,7 +2890,7 @@
       if (draft || picking || pinDrag || !identity.hidden || openingIssue) return;
       const id = shortcutIssueId || selected?.id;
       const issue = selected?.id === id ? selected : issues.find(item => item.id === id);
-      if (!issue || !c.privateNotes || !ownsComment(issue)) return;
+      if (!issue || !(c.canDelete ?? c.privateNotes) || !ownsComment(issue)) return;
       consume(); actionsMenu?.hidePopover(); deleteIssueShortcut(issue); return;
     }
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;

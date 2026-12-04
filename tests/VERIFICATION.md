@@ -822,3 +822,10 @@ PASS issue-keyboard (horizontal/vertical navigation, bounds, pagination/query/mo
 ## 0.5.6 release source checks — December 2
 
 CHANGELOG.md and shortcut documentation describe arrow navigation and P privacy on the open note; header/runtime/README/update.json agree on 0.5.6. Fresh Chrome issue-keyboard, sidebar-privacy-keyboard and note-actions checks pass, covering all four arrows, pagination/query/mobile navigation, immediate privacy presentation, rollback, private storage safety, native typing/search/reply guards, ownership/modifiers/repeats/composition and existing lifecycle actions. Native WordPress updater WP-CLI and update-AJAX boot checks pass, as do first-party PHP syntax, JavaScript syntax and WordPress.Security PHPCS. All fixture HTTP is intercepted; no real feedback or email writes. No service deployment or database migration is required.
+
+
+## December 4 — Optional standalone transport (feature branch)
+
+The shared client accepts `FeedbackPressConfig.transport.request(url, options)` while retaining the WordPress adapter by default, including trusted headers and one-time guest nonce renewal. Deletion is a separate optional capability, falling back to the existing private-note flag for WordPress. No CSS, version, released archive or update feed changes.
+
+PASS controlled Chromium: anonymous-review, review-access, private-notes, comment-edit, note-actions, write-queue, job-restore-navigation, attachment-retry, sticky-notes, list-views and cross-page-list-position (11 suites). Service checks pass 90/90 on disposable Linux PostgreSQL; its real browser fixture exercises the shared UI on a plain website without WordPress, including acknowledged writes, reload, JPEG screenshot upload and deletion. Production service/database/configuration are unchanged. Work is retained on `feat/standalone-client`; the checkout linked into existing local sites returns to released main after the local checkpoint. See the matching standalone checkpoint in docs/CENTRAL-SERVICE-PLAN.md and the service's docs/STANDALONE-CLIENT.md for setup and limits.
