@@ -1830,7 +1830,7 @@
     active.options = (mentionData?.people || []).filter(p => p.id !== actorId && p.name.toLocaleLowerCase().includes(active.query.toLocaleLowerCase())).slice(0, 8);
     if (active.index >= active.options.length) active.index = 0;
     mentionList.replaceChildren(...active.options.map((person, index) => el('div', { id: 'fp-mention-' + person.id, role: 'option', 'aria-selected': String(index === active.index), class: index === active.index ? 'is-active' : '', onpointermove: () => { if (active.index !== index) { active.index = index; paintMentionMenu(); } }, onclick: () => chooseMention(person) }, person.name)));
-    const status = active.error ? 'Names unavailable. Try @ again.' : !mentionData ? 'Loading people…' : !active.options.length ? 'No matching people have commented yet.' : !mentionData.review_site ? 'Mentions stay in the thread; email needs a public project site.' : mentionData.delivery === 'capture' ? 'Email preview only; live delivery is off.' : mentionData.delivery === 'disabled' ? 'Mention emails are off for this project.' : 'Email notifications respect each person’s preferences.';
+    const status = active.error ? 'Names unavailable. Try @ again.' : !mentionData ? 'Loading people…' : !active.options.length ? 'No matching people. You can also type @email@example.com.' : !mentionData.review_site ? 'Mentions stay in the thread; email needs a public project site.' : mentionData.delivery === 'capture' ? 'Email preview only; live delivery is off.' : mentionData.delivery === 'disabled' ? 'Mention emails are off for this project.' : 'Type @email@example.com to notify someone else. Email respects their preferences.';
     mentionPicker.querySelector('.mention-help')?.remove(); mentionPicker.append(el('p', { class: 'mention-help', role: 'status' }, status));
     active.field.setAttribute('aria-controls', mentionList.id);
     if (active.options[active.index]) active.field.setAttribute('aria-activedescendant', 'fp-mention-' + active.options[active.index].id);
@@ -1840,7 +1840,7 @@
   function mentionField(field, key, ranges = [], enabled = () => true) {
     const saved = mentionDrafts.get(key), state = { key, text: field.value, ranges: saved?.text === field.value ? saved.ranges.map(m => ({ ...m })) : ranges.map(m => ({ ...m })) };
     field.feedbackpressMentionState = state;
-    field.feedbackpressMentionEnabled = () => { for (const [name, value] of [['aria-autocomplete', 'list'], ['aria-haspopup', 'listbox'], ['aria-description', 'Type @ to mention someone who has commented on this project.']]) { if (enabled()) field.setAttribute(name, value); else field.removeAttribute(name); } };
+    field.feedbackpressMentionEnabled = () => { for (const [name, value] of [['aria-autocomplete', 'list'], ['aria-haspopup', 'listbox'], ['aria-description', 'Type @ to choose a project participant or site user, or type @email@example.com.']]) { if (enabled()) field.setAttribute(name, value); else field.removeAttribute(name); } };
     field.feedbackpressMentionEnabled();
     const update = event => {
       const next = field.value, old = state.text; let prefix = 0, suffix = 0;

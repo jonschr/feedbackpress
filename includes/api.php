@@ -69,6 +69,22 @@ final class API {
             if ((get_option($lock, [])['owner'] ?? '') === $owner) delete_option($lock);
         }
     }
+    public static function mentions(\WP_REST_Request $r): array {
+        $mentions = $r->get_param('mentions') ?? [];
+        if (!is_array($mentions) || count($mentions) > 20) throw new \InvalidArgumentException('Choose up to 20 people to mention.');
+        if (!$mentions) return [];
+        $users = [];
+        foreach (get_users(['fields' => ['display_name', 'user_email']]) as $u) $users[Identity::id($u->user_email)] = $u;
+        return array_map(function ($m) use ($users) {
+            if (!is_array($m)) throw new \InvalidArgumentException('Invalid mention.');
+            $clean = array_intersect_key($m, array_flip(['id', 'start', 'end']));
+            if (isset($users[$m['id'] ?? ''])) {
+                $u = $users[$m['id']];
+                $clean += ['name' => $u->display_name, 'email' => $u->user_email];
+            }
+            return $clean;
+        }, $mentions);
+    }
     public static function routes(): void {
         $route = function ($path, $methods, $callback, $permission = null) {
             register_rest_route('feedbackpress/v1', $path, ['methods' => $methods, 'permission_callback' => $permission ?? [self::class, 'write'], 'callback' => function ($r) use ($callback) {
@@ -81,13 +97,13 @@ final class API {
         $route('/review-access', 'POST', fn($r) => Service::request('POST', '/review-access', ['paused' => $r->get_param('paused')]), fn($r) => self::privateWrite($r));
         $route('/issues', 'GET', [self::class, 'listing'], $read);
         $route('/issues', 'POST', function ($r) {
-            $body = ['title' => $r->get_param('title'), 'body' => $r->get_param('body') ?? '', 'mentions' => $r->get_param('mentions') ?? [], 'path' => $r->get_param('path'), 'target' => $r->get_param('target'), 'status' => $r->get_param('status') ?? 'todo', 'author' => Identity::request($r)];
+            $body = ['title' => $r->get_param('title'), 'body' => $r->get_param('body') ?? '', 'mentions' => self::mentions($r), 'path' => $r->get_param('path'), 'target' => $r->get_param('target'), 'status' => $r->get_param('status') ?? 'todo', 'author' => Identity::request($r)];
             return Service::view(Service::request('POST', '/issues', $body, self::key($r)));
         });
         $route($id, 'GET', fn($r) => Service::view(Service::request('GET', '/issues/' . $r['id'])), $read);
         foreach (['status', 'target'] as $action) $route($id . '/' . $action, 'POST', fn($r) => Service::view(Service::request('PATCH', '/issues/' . $r['id'] . '/' . $action, ['revision' => (int) $r->get_param('revision'), $action => $r->get_param($action)], self::key($r))));
         $route($id . '/replies', 'POST', function ($r) {
-            $raw = Service::request('POST', '/issues/' . $r['id'] . '/replies', ['revision' => (int) $r->get_param('revision'), 'body' => $r->get_param('body'), 'attachment_only' => $r->get_param('attachment_only') === true, 'mentions' => $r->get_param('mentions') ?? [], 'author' => Identity::request($r)], self::key($r));
+            $raw = Service::request('POST', '/issues/' . $r['id'] . '/replies', ['revision' => (int) $r->get_param('revision'), 'body' => $r->get_param('body'), 'attachment_only' => $r->get_param('attachment_only') === true, 'mentions' => self::mentions($r), 'author' => Identity::request($r)], self::key($r));
             $reply = end($raw['comments']);
             return Service::view($raw) + ['reply_id' => $reply['id']];
         });
@@ -95,12 +111,12 @@ final class API {
             $body = ['revision' => (int) $r->get_param('revision'), 'body' => $r->get_param('body'), 'author' => Identity::request($r)];
             if ($r->has_param('title')) $body['title'] = $r->get_param('title');
             if ($r->has_param('proposed_text')) $body['proposed_text'] = $r->get_param('proposed_text');
-            if ($r->has_param('mentions')) $body['mentions'] = $r->get_param('mentions');
+            if ($r->has_param('mentions')) $body['mentions'] = self::mentions($r);
             return Service::view(Service::request('PATCH', '/issues/' . $r['id'] . '/comments/' . $r['comment_id'], $body, self::key($r)));
         });
         foreach ([$id . '/manage', $id . '/comments/(?P<comment_id>[a-f0-9-]{36})/manage'] as $path) $route($path, 'POST', function ($r) {
             $body = ['revision' => (int) $r->get_param('revision'), 'action' => $r->get_param('action')];
-            foreach (['body','title','mentions','proposed_text'] as $key) if ($r->has_param($key)) $body[$key] = $r->get_param($key);
+            foreach (['body','title','mentions','proposed_text'] as $key) if ($r->has_param($key)) $body[$key] = $key === 'mentions' ? self::mentions($r) : $r->get_param($key);
             $path = '/issues/' . $r['id'] . ($r->get_param('comment_id') ? '/comments/' . $r['comment_id'] : '') . '/manage';
             $result = Service::request('POST', $path, $body, self::key($r), true);
             return !empty($result['deleted']) ? $result : Service::view($result);
@@ -112,7 +128,9 @@ final class API {
         $route('/authors', 'GET', fn() => Identity::people(), $read);
         $route('/mentions', 'GET', function () {
             $data = Service::request('GET', '/mentions');
-            return ['people' => array_map(fn($p) => ['id' => $p['id'], 'name' => $p['name']], $data['people']), 'review_site' => $data['review_site'], 'delivery' => $data['delivery']];
+            $people = array_column($data['people'], null, 'id');
+            $people = array_replace($people, Identity::users());
+            return ['people' => array_values(array_map(fn($p) => ['id' => $p['id'], 'name' => $p['name']], $people)), 'review_site' => $data['review_site'], 'delivery' => $data['delivery']];
         }, $read);
         $route('/authors', 'POST', fn($r) => self::personResult(Service::request('POST', '/people', ['name' => $r->get_param('name'), 'email' => $r->get_param('email')])));
         foreach ([$id . '/author', $id . '/comments/(?P<comment_id>[a-f0-9-]{36})/author'] as $path) $route($path, 'POST', function ($r) {

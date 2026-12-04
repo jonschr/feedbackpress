@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.11 — December 4, 2026
+
+- Mention existing WordPress site users before their first comment.
+- Type `@someone@example.com` in shared feedback to notify a new recipient without requiring an account.
+- Preserve notification preferences, private-note exclusions and retry deduplication. Requires service 0.1.9.
+
 ## 0.5.10 — December 4, 2026
 
 - When the service cannot be reached, suggest checking for a FeedbackPress plugin update while retaining unsaved work and the option to retry.

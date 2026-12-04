@@ -1,3 +1,7 @@
+# 0.5.11 release validation — December 4, 2026
+
+Desktop and touch mention fixtures pass, including keyboard/ranges, retry/draft restoration, private exclusion and narrow-screen positioning. Isolated PHP recipient tests verify server-resolved site users, stripping forged browser recipient fields and mention limits. The development service passes all 93 Linux tests with captured mail, including first-time email/site recipients in both notification modes, retry deduplication and opt-out. The production-branch service candidate is validated separately before activation. No real test email is sent.
+
 # Published 0.5.10 — December 4, 2026
 
 [FeedbackPress 0.5.10](https://github.com/jonschr/feedbackpress/releases/tag/0.5.10) tags source `bf0ba2f9193d6a145e3f0e64dabf60eb20a64d52`. The connection error now advises the site administrator to check for a plugin update, retaining unsaved-work reassurance, retry guidance and HTTP 503 behavior. A simulated DNS failure passes without real HTTP or stored-data writes. PHP 8.1 syntax, WordPress.Security PHPCS and native normal/update-AJAX updater checks pass. This copy-only change did not require a browser-suite rerun.

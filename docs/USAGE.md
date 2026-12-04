@@ -96,3 +96,8 @@ During creation, the page-note area keeps its plus icon on hover and changes the
 The issue-number drag handle has no move tooltip or mouse-focus box; dragging and keyboard movement remain available.
 
 Cross-page ticket and page-link navigation captures the current list position before loading the destination; departing-page callbacks cannot overwrite that handoff. Date lists also keep the visible reading position when content above it reflows. Intentional sort/filter/list-page changes still reset to the top.
+
+
+## Mention someone
+
+In shared feedback, type `@` and choose a project participant or an existing WordPress site user. They do not need to have commented on the ticket. To notify someone else, type a full address with an extra leading `@`, such as `@alex@example.com`, then send the comment. An ordinary address such as `alex@example.com` does not send a mention notification. No account is required for the recipient. Their project email preferences still apply; private notes do not send mention emails.
