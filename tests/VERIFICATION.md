@@ -1,3 +1,9 @@
+# Default issue chronology — December 7, 2026
+
+Fresh views use Issues by date with Last edited: newest first. Explicit order/scope/grouping choices persist per site in localStorage; existing session choices remain honored when no durable preference exists. Only those three settings enter durable storage; search, status selection, folds and navigation position retain their existing tab lifetime. Completion ordering restores Done for a new tab without a saved status filter.
+
+PHP list-orders, installed Chrome completed-sort/filter-row, and controlled Chromium list-views/page-groups pass, covering initial chronology, legacy tab settings, reload/new-tab preferences, all six sort orders, date folds and narrow layouts. JS syntax and whitespace checks pass. All browser HTTP is intercepted; no live feedback writes or release publishing.
+
 # Published 0.5.13 — ticket access after page removal, December 4, 2026
 
 [FeedbackPress 0.5.13](https://github.com/jonschr/feedbackpress/releases/tag/0.5.13), tagged source `735063f`, is published. All 154 installable files match committed source; uploaded draft and anonymous public ZIP/manifest/checksum assets match byte for byte. ZIP SHA256: `dc09a8c9dc9d1ad0c265bae8240f93b9d89dbebd49e5532cd74aea7d0caf553e`. Public downloads passed before advancing the canonical update feed.

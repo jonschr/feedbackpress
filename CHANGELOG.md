@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.14 — December 7, 2026
+
+- Default to Issues by date ordered by Last edited: newest first. Remember explicit order and page-view choices per site in the browser across visits.
+
 ## 0.5.13 — December 4, 2026
 
 - Open shared ticket links from the site root so deleted or redirected source pages do not block the conversation.

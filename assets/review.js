@@ -114,7 +114,7 @@
   let reviewAccess = {paused:false,account_owner:false,can_create:true};
   let syncTimer = null, syncBusy = false, syncAttempt = 0, syncCursor = c.cursor || 0;
   let syncReady = false;
-  let issues = [], pageIssues = [], selected = null, sort = 'created_asc', scope = 'all', grouping = 'page', scopePath = null, search = '', searchTimer, filter = ['todo', 'needs_info', 'review'], filterOpen = true, open = false, picking = false, busy = false, draft = null, screenshot = null, requestNumber = 0, issueRequest = 0, openingIssue = 0, uiSession = 0, pageLeaving = false, listPage = 1, total = 0;
+  let issues = [], pageIssues = [], selected = null, sort = 'updated_desc', scope = 'all', grouping = 'none', scopePath = null, search = '', searchTimer, filter = ['todo', 'needs_info', 'review'], filterOpen = true, open = false, picking = false, busy = false, draft = null, screenshot = null, requestNumber = 0, issueRequest = 0, openingIssue = 0, uiSession = 0, pageLeaving = false, listPage = 1, total = 0;
   const viewKey = 'feedbackpress-view:' + c.home;
   const filterDisclosureKey = 'feedbackpress-status-drawer:' + c.home;
   try { filterOpen = localStorage.getItem(filterDisclosureKey) !== 'false'; } catch (_) {}
@@ -158,8 +158,10 @@
   let previewIssueId = null, previewFileId = null, viewerRequest = 0, returnFocus = null;
   let locating = null;
   const nativeScrollTo = Element.prototype.scrollTo;
+  let viewPreferences = {};
+  try { viewPreferences = JSON.parse(localStorage.getItem(viewKey) || '{}') || {}; } catch (_) {}
   try {
-    const view = JSON.parse(sessionStorage.getItem(viewKey) || '{}');
+    const view = { ...JSON.parse(sessionStorage.getItem(viewKey) || '{}'), ...viewPreferences };
     if (Object.hasOwn(sortLabels, view.sort)) sort = view.sort;
     if (view.scope === 'current') scope = 'current';
     if (['page', 'none'].includes(view.grouping)) grouping = view.grouping;
@@ -170,6 +172,7 @@
     if (Array.isArray(view.filter)) filter = Object.keys(labels).filter(status => view.filter.includes(status));
     else if (view.filter === 'all') filter = Object.keys(labels);
     else if (Object.hasOwn(labels, view.filter)) filter = [view.filter];
+    if (!view.filter && sort.startsWith('completed_')) filter = [...filter, 'done'];
     if (view.statusVersion !== 5 && Array.isArray(view.filter) && (view.filter.join(',') === 'todo,review' || view.filter.length === 4)) filter = Object.keys(labels).filter(status => status === 'needs_info' || view.filter.includes(status));
     listPage = Math.max(1, Number(view.page) || 1);
     hasListPosition = Number.isFinite(view.scrollTop) && view.scrollTop >= 0;
@@ -1253,7 +1256,10 @@
     const focusedStatus = root.activeElement?.dataset.filterStatus;
     const focusedTrigger = root.activeElement?.classList.contains('status-filter-trigger');
     const focusedView = root.activeElement?.getAttribute('aria-label');
-    const changeView = () => { listPage = 1; resetListScroll(); saveView(); load(); };
+    const changeView = () => {
+      try { localStorage.setItem(viewKey, JSON.stringify({ sort, scope, grouping })); } catch (_) {}
+      listPage = 1; resetListScroll(); saveView(); load();
+    };
     const order = el('select', { 'aria-label': 'Order issues', 'data-tooltip': 'Order issues: ' + sortLabels[sort], onchange: event => {
       sort = event.target.value; scope = 'all'; grouping = 'none'; pages.value = 'list';
       if (sort.startsWith('completed_') && !filter.includes('done')) { filter = [...filter, 'done']; paintStatusFilter(); }
