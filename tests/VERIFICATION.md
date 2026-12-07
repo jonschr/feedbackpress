@@ -1,3 +1,7 @@
+# Published 0.5.14 — December 7, 2026
+
+[FeedbackPress 0.5.14](https://github.com/jonschr/feedbackpress/releases/tag/0.5.14), tagged source `4c308a75618eadc4f2231363e93804e369c7d8d1`, packages only the default date view and durable order/view preferences. All 154 ZIP files match committed source. Draft and anonymous public ZIP/manifest/checksum downloads match byte for byte. ZIP SHA256: `24be5ffd2d421f889d5dc4366668633854b84d5b8615bc1798cbf72912b2c110`. The canonical update feed targets 0.5.14. Staged-source list-views, completed-sort and filter-row browser checks pass; PHP sorting and syntax/whitespace checks pass. Unrelated placement-cursor and agent-policy work remains uncommitted and excluded. No service deployment, database migration or installed-site package replacement. Artifacts and download receipts: `/tmp/feedbackpress-release-0.5.14-20261207`.
+
 # Default issue chronology — December 7, 2026
 
 Fresh views use Issues by date with Last edited: newest first. Explicit order/scope/grouping choices persist per site in localStorage; existing session choices remain honored when no durable preference exists. Only those three settings enter durable storage; search, status selection, folds and navigation position retain their existing tab lifetime. Completion ordering restores Done for a new tab without a saved status filter.
