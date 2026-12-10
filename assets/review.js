@@ -2222,7 +2222,7 @@
     const items = navigationIssues();
     const index = items.findIndex(item => item.id === issue.id);
     const issueActions = hasIssueActions(issue) && !editDrafts.has(issue.id) ? noteActions('issue', issue, issue.id) : null;
-    issuePopup.replaceChildren(el('header', { class: 'popup-header' }, statusControl(issue, 'popup-status'), button('Issue ' + issue.number, () => {}, { class: 'issue-reference popup-move', 'aria-label': 'Move issue window', 'aria-keyshortcuts': 'ArrowUp ArrowDown ArrowLeft ArrowRight Home', onblur: event => event.currentTarget.removeAttribute('data-pointer-focus') }), el('div', { class: 'popup-navigation' },
+    issuePopup.replaceChildren(el('header', { class: 'popup-header' }, statusControl(issue, 'popup-status'), button('Issue ' + issue.number, () => { if (issuePopup.hasAttribute('data-peeking')) locate(selected); }, { class: 'issue-reference popup-move', 'aria-label': 'Move issue window', 'aria-keyshortcuts': 'ArrowUp ArrowDown ArrowLeft ArrowRight Home', onblur: event => event.currentTarget.removeAttribute('data-pointer-focus') }), el('div', { class: 'popup-navigation' },
       button(icon('previous'), () => stepIssue(-1), { class: 'fp-icon-button', 'aria-label': 'Previous issue', title: 'Previous issue', 'data-tooltip-shortcut': '← / ↑', 'aria-keyshortcuts': 'ArrowLeft ArrowUp', disabled: index <= 0 && listPage <= 1 }),
       button(icon('next'), () => stepIssue(1), { class: 'fp-icon-button', 'aria-label': 'Next issue', title: 'Next issue', 'data-tooltip-shortcut': '→ / ↓', 'aria-keyshortcuts': 'ArrowRight ArrowDown', disabled: index >= items.length - 1 && listPage * 50 >= total }),
       button(icon('dock'), toggleIssueWindowDock, { class: 'fp-icon-button popup-dock', 'aria-label': issueWindowDocked ? 'Undock issue window' : 'Dock issue window', 'aria-pressed': String(issueWindowDocked), disabled: innerWidth < 900 }),
@@ -2319,7 +2319,7 @@
     for (const [element, type, listener, capture] of session.listeners) element.removeEventListener(type, listener, capture);
   }
   function editableTextNode(target) {
-    const node = resolveTarget({ target })?.node;
+    const node = resolveTarget({ target, path: pagePath })?.node;
     if (!isPlainTextNode(node)) return null;
     return node;
   }
@@ -2556,7 +2556,7 @@
   issuePopup.addEventListener('input', sizeInlineFields, true);
   issuePopup.addEventListener('focusin', sizeInlineFields);
   function avoidPageNotes(surface, position, bounds, compact = true) {
-    if (issueWindowDrag) return position;
+    if (surface === issuePopup) return position;
     const rail = pageNotes.getBoundingClientRect();
     const obstacles = pageNotes.hidden ? [] : [...pageNotePins.children].map(note => {
       const rect = (note.classList.contains('is-expanded') ? note.querySelector('.pin-number') : note).getBoundingClientRect();
@@ -2564,8 +2564,6 @@
     }).filter(rect => rect.right > rect.left && rect.bottom > rect.top);
     if (!pageNoteDrop.hidden) obstacles.push(pageNoteDrop.getBoundingClientRect());
     if (!obstacles.length) return position;
-    const pin = surface === issuePopup && selected?.target.selector && targetPoint(selected);
-    if (pin) obstacles.push({ left: pin.x - 22, right: pin.x + 22, top: pin.y - 22, bottom: pin.y + 22 });
     const { width, height } = surface.getBoundingClientRect(), gap = 12;
     const clear = (point, size = height) => point.x >= bounds.left && point.x + width <= bounds.right && point.y >= bounds.top && point.y + size <= bounds.bottom && obstacles.every(rect => point.x + width + gap <= rect.left || point.x >= rect.right + gap || point.y + size + gap <= rect.top || point.y >= rect.bottom + gap);
     if (clear(position)) return position;
@@ -2583,20 +2581,6 @@
         const fittedHeight = surface.getBoundingClientRect().height;
         const point = { x: Math.max(bounds.left, Math.min(position.x, bounds.right - width)), y: above >= below ? bounds.top : bounds.bottom - fittedHeight };
         if (clear(point, fittedHeight)) return point;
-      }
-    }
-    if (surface === issuePopup && selected && !selected.target.selector) {
-      const selectedPin = pageNotePins.querySelector(`[data-pin-issue="${selected.id}"] .pin-number`);
-      const rect = selectedPin?.getBoundingClientRect();
-      if (rect) {
-        // A full mobile stack may leave no room for the card. Protect its own pin
-        // without shrinking or re-centering any of the notes.
-        const above = rect.top - gap - bounds.top, below = bounds.bottom - rect.bottom - gap;
-        if (Math.max(above, below) >= 200) {
-          surface.style.maxHeight = Math.min(height, Math.max(above, below)) + 'px';
-          const fittedHeight = surface.getBoundingClientRect().height;
-          return { x: Math.max(bounds.left, Math.min(position.x, bounds.right - width)), y: above >= below ? rect.top - gap - fittedHeight : rect.bottom + gap };
-        }
       }
     }
     // On cramped viewports controls remain above the card so pins can still be dragged.
@@ -2618,10 +2602,17 @@
     const bottom = docked ? top + (viewport?.height || innerHeight) : Math.min(top + (viewport?.height || innerHeight) - 24, (!notice.hidden || !launchers.hidden) ? toolbar.getBoundingClientRect().top - 12 : Infinity);
     issuePopup.toggleAttribute('data-docked', docked);
     const dockButton = issuePopup.querySelector('.popup-dock');
-    if (dockButton) { dockButton.disabled = innerWidth < 900 || busy; dockButton.setAttribute('aria-pressed', String(issueWindowDocked)); dockButton.setAttribute('aria-label', issueWindowDocked ? 'Undock issue window' : 'Dock issue window'); dockButton.dataset.tooltip = dockButton.getAttribute('aria-label'); dockButton.dataset.tooltipNote = innerWidth < 900 ? 'Available beside the sidebar on larger screens.' : ''; }
+    if (dockButton) { dockButton.disabled = innerWidth < 900 || busy; dockButton.setAttribute('aria-pressed', String(docked)); dockButton.setAttribute('aria-label', docked ? 'Undock issue window' : 'Dock issue window'); dockButton.dataset.tooltip = dockButton.getAttribute('aria-label'); dockButton.dataset.tooltipNote = innerWidth < 900 ? 'Available beside the sidebar on larger screens.' : ''; }
     const customSize = surface === issuePopup && !docked && issueWindowSize;
     const availableWidth = Math.max(0, right - left), availableHeight = Math.max(120, bottom - top);
+    const point = targetPoint(draft ? { target: anchor, path: pagePath } : selected);
+    const viewportTop = viewport?.offsetTop || 0, viewportBottom = viewportTop + (viewport?.height || innerHeight);
+    const peeking = surface === issuePopup && !docked && !issueWindowDrag && point && (point.y < viewportTop - 32 || point.y > viewportBottom + 32 || point.x < viewportLeft - 44 || point.x > viewportRight + 44);
     if (surface === issuePopup) {
+      surface.toggleAttribute('data-peeking', Boolean(peeking));
+      const reference = surface.querySelector('.issue-reference');
+      reference?.setAttribute('aria-label', peeking ? 'Return to issue ' + selected.number + ' location' : 'Move issue window');
+      reference?.setAttribute('aria-keyshortcuts', peeking ? 'Enter Space' : 'ArrowUp ArrowDown ArrowLeft ArrowRight Home');
       surface.toggleAttribute('data-resized', Boolean(customSize));
       surface.toggleAttribute('data-positioned', Boolean(issueWindowPosition));
       surface.style.width = customSize ? Math.max(Math.min(320, availableWidth), Math.min(issueWindowSize.width, availableWidth)) + 'px' : '';
@@ -2629,6 +2620,11 @@
     surface.style.height = docked ? availableHeight + 'px' : customSize ? Math.max(Math.min(240, availableHeight), Math.min(issueWindowSize.height, availableHeight)) + 'px' : '';
     surface.style.maxHeight = Math.min(surface === issuePopup && !docked && !customSize ? 620 : Infinity, availableHeight) + 'px';
     const clamp = (value, min, max) => Math.max(min, Math.min(value, Math.max(min, max)));
+    if (peeking) {
+      const { width } = surface.getBoundingClientRect(), height = surface.querySelector('.popup-header').getBoundingClientRect().height;
+      Object.assign(surface.style, { left: clamp(point.x - width / 2, left, right - width) + 'px', top: viewportBottom - height + 'px' });
+      tether.hidden = true; closeMentionMenu(); return;
+    }
     if (surface === issuePopup && (docked || issueWindowPosition || customSize)) {
       const { width, height, left: currentX, top: currentY } = surface.getBoundingClientRect();
       const minX = docked && sidebarSide === 'left' ? panelRect.right : left, maxX = docked && sidebarSide === 'right' ? panelRect.left : right;
@@ -2638,17 +2634,24 @@
       Object.assign(surface.style, { left: x + 'px', top: y + 'px' });
       tether.hidden = true; positionMentionMenu(); return;
     }
-    const point = targetPoint({ target: anchor });
     const x = clamp(point ? point.x : (left + right) / 2, left, right);
     const y = clamp(point ? point.y : top + 70, top, bottom);
     const { width, height } = surface.getBoundingClientRect();
     let boxX, boxY, horizontal = true;
     if (x + 22 + width <= right) { boxX = x + 22; boxY = clamp(y - 24, top, bottom - height); }
     else if (x - 22 - width >= left) { boxX = x - 22 - width; boxY = clamp(y - 24, top, bottom - height); }
-    else { horizontal = false; boxX = clamp(x - width / 2, left, right - width); boxY = y + 22 + height <= bottom ? y + 22 : clamp(y - 22 - height, top, bottom - height); }
+    else {
+      horizontal = false;
+      const below = bottom - y - 22, above = y - top - 22;
+      const available = Math.max(below, above);
+      if (surface === issuePopup && available >= 200 && height > available) surface.style.maxHeight = available + 'px';
+      const fittedHeight = surface.getBoundingClientRect().height;
+      boxX = clamp(x - width / 2, left, right - width);
+      boxY = below >= fittedHeight ? y + 22 : clamp(y - 22 - fittedHeight, top, bottom - fittedHeight);
+    }
     const isTextChange = draft ? composer.querySelector('form')?.feedbackpressTextChange : anchor.text_change;
-    const textRect = isTextChange && (textSession?.node || resolveTarget({target:anchor})?.node)?.getBoundingClientRect();
-    if (textRect && textRect.bottom > top && textRect.top < bottom) {
+    const textRect = isTextChange && (draft && textSession?.node || resolveTarget({target:anchor,path:pagePath})?.node)?.getBoundingClientRect();
+    if (textRect && textRect.bottom > viewportTop && textRect.top < viewportBottom) {
       // Protect the whole text element, not only the pin's point inside it.
       const options = [
         {x:textRect.right+12,y:clamp(y-24,top,bottom-height),horizontal:true},
@@ -2709,7 +2712,7 @@
     try {
       const width = innerWidth, height = innerHeight;
       const scale = pageFit?.scale || 1, offset = pageFit && sidebarSide === 'left' ? 400 : 0;
-      const clicked = target.selector ? targetPoint({ target }) : null;
+      const clicked = target.selector ? targetPoint({ target, path: pagePath }) : null;
       // Keep the clicked content at its current height when the capture returns to full size.
       const x = scrollX / scale, y = (scrollY + (clicked?.y || 0)) / scale - (clicked?.y || 0);
       const point = clicked && { x: (clicked.x - offset) / scale, y: clicked.y };
@@ -2880,7 +2883,7 @@
       else { const rect = issuePopup.getBoundingClientRect(), step = event.shiftKey ? 40 : 10; resizeIssueWindow(rect.width + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0), rect.height + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0)); }
       return;
     }
-    if (target?.closest('.popup-move') && !event.metaKey && !event.ctrlKey && !event.altKey && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)) {
+    if (target?.closest('.popup-move') && !issuePopup.hasAttribute('data-peeking') && !event.metaKey && !event.ctrlKey && !event.altKey && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home'].includes(event.key)) {
       consume();
       if (event.key === 'Home') { issueWindowPosition = null; issueWindowSize = null; issueWindowDocked = false; saveDockPreference(); positionDraft(); }
       else { const rect = issuePopup.getBoundingClientRect(), step = event.shiftKey ? 40 : 10; moveIssueWindow(rect.left + (event.key === 'ArrowLeft' ? -step : event.key === 'ArrowRight' ? step : 0), rect.top + (event.key === 'ArrowUp' ? -step : event.key === 'ArrowDown' ? step : 0)); }
@@ -3100,7 +3103,7 @@
     if (initial.approximate) message('Showing an approximate pin location. Use the screenshot for context, or drag the pin to refine it.');
     const job = { id: issue.id, styles: locating?.styles || new Map(), positions: new Map(), warning: initial.approximate ? notice.firstElementChild : null, timer: null, frame: null, until: performance.now() + (document.readyState === 'complete' ? 2500 : 5000) }; locating = job;
     const duration = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 280;
-    let animating = false, initialFrames = 2;
+    let animating = false, initialFrames = 2, topClearance = 12, bottomClearance = 12;
     const rootScroller = document.scrollingElement || document.documentElement;
     ownScroll(job, document.documentElement); ownScroll(job, document.body); ownScroll(job, rootScroller);
     const move = (node, left, top) => {
@@ -3143,7 +3146,13 @@
       const point = targetPoint(current, resolved);
       if (point && !resolved.approximate && job.warning && job.warning === notice.firstElementChild) { notice.hidden = true; job.warning = null; positionDraft(); }
       if (!point || fixed) return;
-      const viewport = locateViewport(target, point.x);
+      const viewport = locateViewport(target, point.x), visual = window.visualViewport;
+      const viewportTop = visual?.offsetTop || 0, viewportBottom = viewportTop + (visual?.height || innerHeight);
+      // Retain observed chrome clearance so scroll-triggered headers cannot alternate the destination.
+      topClearance = Math.max(topClearance, viewport.top - viewportTop);
+      bottomClearance = Math.max(bottomClearance, viewportBottom - viewport.bottom);
+      viewport.top = viewportTop + topClearance;
+      viewport.bottom = viewportBottom - bottomClearance;
       if (stuck && point.y >= viewport.top && point.y <= viewport.bottom) return;
       const left = (window.visualViewport?.offsetLeft || 0) + 12, right = left + (window.visualViewport?.width || innerWidth) - 24;
       const dx = point.x < left ? point.x - left : point.x > right ? point.x - right : 0;
@@ -3167,7 +3176,8 @@
     issueWindowSize = { width, height }; positionDraft();
   }
   function toggleIssueWindowDock(event) {
-    finishIssueWindowDrag(); issueWindowDocked = !issueWindowDocked; saveDockPreference(); issueWindowPosition = null;
+    finishIssueWindowDrag(); issueWindowDocked = !issuePopup.hasAttribute('data-docked'); saveDockPreference(); issueWindowPosition = null;
+    if (issueWindowDocked && panel.hidden && innerWidth >= 900) toggle(true);
     dockHoldPoint = issueWindowDocked ? { x: event?.clientX ?? -1, y: event?.clientY ?? -1, entered: false } : null;
     issuePopup.toggleAttribute('data-dock-held', issueWindowDocked); hideTooltip(); positionDraft();
     if (dockHoldPoint && event?.detail > 0) { const box = issuePopup.getBoundingClientRect(); dockHoldPoint.entered = event.clientX >= box.left && event.clientX <= box.right && event.clientY >= box.top && event.clientY <= box.bottom; }
@@ -3186,7 +3196,7 @@
   }, true);
   issuePopup.addEventListener('pointerdown', event => {
     const resize = Boolean(event.target.closest('.popup-resize'));
-    if (event.button !== 0 || busy || lightbox.open) return;
+    if (event.button !== 0 || busy || lightbox.open || issuePopup.hasAttribute('data-peeking')) return;
     if (resize ? issuePopup.hasAttribute('data-docked') : !event.target.closest('.popup-header') || event.target.closest('button:not(.popup-move), a, input, select, textarea')) return;
     event.preventDefault();
     const handle = issuePopup.querySelector(resize ? '.popup-resize' : '.popup-move');

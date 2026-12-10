@@ -1,3 +1,9 @@
+# 0.5.15 release validation — December 10, 2026
+
+All 15 targeted browser suites pass: issue-anchor, issue-peek, issue-window, issue-resize, scroll-sticky, scroll-focus, sticky-notes, page-notes, text-changes, screenshot-pin, dock-persistence, mentions, comment-edit, write-queue and navigation-continuity. Requests/writes are intercepted. The screenshot suite passes all 12 scenarios in controlled Chromium after the installed-Chrome run exceeded the 180-second harness limit. scroll-focus now uses the visible return-number control when the issue is collapsed.
+
+PHP 8.1/JavaScript syntax, WordPress.Security and native normal/update-AJAX updater checks pass; the updater modes also pass after relocating the canonical checkout into Cove Main Dev. Phillips Foundation is active and links directly to that checkout. No service code/schema or production deployment is required. Private artifacts/logs: ~/Library/Application Support/FeedbackPress/private/release-0.5.15-20261210.
+
 # Published 0.5.14 — December 7, 2026
 
 [FeedbackPress 0.5.14](https://github.com/jonschr/feedbackpress/releases/tag/0.5.14), tagged source `4c308a75618eadc4f2231363e93804e369c7d8d1`, packages only the default date view and durable order/view preferences. All 154 ZIP files match committed source. Draft and anonymous public ZIP/manifest/checksum downloads match byte for byte. ZIP SHA256: `24be5ffd2d421f889d5dc4366668633854b84d5b8615bc1798cbf72912b2c110`. The canonical update feed targets 0.5.14. Staged-source list-views, completed-sort and filter-row browser checks pass; PHP sorting and syntax/whitespace checks pass. Unrelated placement-cursor and agent-policy work remains uncommitted and excluded. No service deployment, database migration or installed-site package replacement. Artifacts and download receipts: `/tmp/feedbackpress-release-0.5.14-20261207`.

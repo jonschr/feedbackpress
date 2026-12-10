@@ -41,25 +41,17 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     await pin(2).waitFor(); assert.equal(await drop.isVisible(), false); assert.deepEqual(await order(), ['2', '3']); assert.equal(await pin(4).count(), 0);
     const initialStack = await rail.boundingBox(); assert.ok(Math.abs(initialStack.y + initialStack.height / 2 - 450) < 1);
     const center = async locator => { const badge = locator.locator('.pin-number'); const r = await (await badge.count() ? badge : locator).boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
-    const clearControls = async () => {
+    const withinViewport = async () => {
       if (!await popup.isVisible()) return;
       const card = await popup.boundingBox();
-      const visibleNotes = await rail.locator('.pin').evaluateAll(nodes => nodes.map(note => {
-        const rect = (note.classList.contains('is-expanded') ? note.querySelector('.pin-number') : note).getBoundingClientRect();
-        const clip = note.parentElement.getBoundingClientRect();
-        return { x: Math.max(rect.left, clip.left), y: Math.max(rect.top, clip.top), right: Math.min(rect.right, clip.right), bottom: Math.min(rect.bottom, clip.bottom) };
-      }));
-      const controls = visibleNotes.filter(rect => rect.right > rect.x && rect.bottom > rect.y).map(rect => ({ ...rect, width: rect.right - rect.x, height: rect.bottom - rect.y }));
-      if (await drop.isVisible()) controls.push(await drop.boundingBox());
-      for (const rect of controls) {
-        assert.ok(card.x + card.width <= rect.x || card.x >= rect.x + rect.width || card.y + card.height <= rect.y || card.y >= rect.y + rect.height, `Open ticket must leave page-note controls clear: ${JSON.stringify({ card, rect })}`);
-      }
+      const viewport = page.viewportSize();
+      assert.ok(card.x >= 0 && card.y >= 0 && card.x + card.width <= viewport.width && card.y + card.height <= viewport.height);
     };
     const drag = async (locator, destination, cancel = false) => {
       const p = await center(locator); await page.mouse.move(p.x, p.y); await page.mouse.down();
       if (destination === 'page') { await page.mouse.move(p.x + 12, p.y + 12, { steps: 2 }); await drop.waitFor(); const stack = await rail.boundingBox(), zone = await drop.boundingBox(); if (stack) { assert.ok(zone.y >= stack.y + stack.height + 10); assert.ok(Math.abs(zone.x - stack.x) < 1); } destination = await center(drop); }
       await page.mouse.move(destination.x, destination.y, { steps: 12 });
-      await clearControls();
+      await withinViewport();
       const dragged = await center(locator); assert.ok(Math.abs(dragged.x - destination.x) < 2 && Math.abs(dragged.y - destination.y) < 2, 'Dragged marker must follow the pointer');
       if (cancel) await page.keyboard.press('Escape');
       await page.mouse.up();
@@ -72,23 +64,26 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     await page.evaluate(() => scrollTo(0, 600)); assert.equal((await pin(2).boundingBox()).y, oldY);
     const pageAnchors = async () => page.locator('.page-note-pins .pin-number').evaluateAll(nodes => nodes.map(n => { const r = n.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; }));
     const beforeOpen = await pageAnchors();
-    await pin(2).locator('.pin-number').click(); await popup.waitFor(); await clearControls(); assert.equal(await page.evaluate(() => scrollY), 600);
+    await pin(2).locator('.pin-number').click(); await popup.waitFor(); await withinViewport(); assert.equal(await page.evaluate(() => scrollY), 600);
     assert.deepEqual(await pageAnchors(), beforeOpen, 'Opening a page note must not move its pin or neighboring pins');
     await pin(2).locator('.pin-number').click(); await popup.waitFor();
     await page.keyboard.press('Escape'); await page.evaluate(async () => { scrollTo(0, 0); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); });
     await drag(pin(1), 'page', true); assert.equal(writes, 0); assert.equal(await pin(1).getAttribute('class').then(c => c.includes('page-note-pin')), false);
     fail = true; await drag(pin(1), 'page');
     await page.getByText('Try again', { exact: true }).waitFor(); assert.equal(items[0].target.selector, '#target');
-    await pin(1).locator('.pin-number').click(); await popup.waitFor(); await clearControls();
+    await pin(1).locator('.pin-number').click(); await popup.waitFor(); await withinViewport();
     fail = false; hold = new Promise(resolve => { release = resolve; });
     await drag(pin(1), 'page'); assert.equal(await pin(1).getAttribute('class').then(c => c.includes('is-dragging')), false);
     const targetSaved = page.waitForResponse(response => response.url().endsWith('/target') && response.ok());
     release(); hold = null; await targetSaved; await page.locator('.page-note-pins').locator(`[data-pin-issue="${id(1)}"]`).waitFor();
     assert.deepEqual(await order(), ['1', '2', '3']); assert.equal(items[0].target.selector, '');
     await pin(1).locator('.pin-number').click(); await popup.waitFor(); assert.equal(await popup.getByText('Note 1', { exact: true }).count(), 1);
-    await clearControls();
+    await withinViewport();
+    // The issue may now cover the drop destination; dismiss it before moving the marker.
+    await popup.getByRole('button', { name: 'Dismiss issue', exact: true }).click();
     await drag(pin(1), { x: 400, y: 340 }); await page.locator('.pins').locator(`[data-pin-issue="${id(1)}"]`).waitFor();
-    assert.equal(items[0].target.selector, '#target'); assert.equal(await popup.isVisible(), true); await clearControls();
+    await pin(1).locator('.pin-number').click(); await popup.waitFor();
+    assert.equal(items[0].target.selector, '#target'); assert.equal(await popup.isVisible(), true); await withinViewport();
     await popup.getByRole('button', { name: 'Actions for issue', exact: true }).click();
     await page.locator('.note-actions:popover-open').getByRole('button', { name: 'Make page note', exact: true }).click();
     await page.locator('.page-note-pins').locator(`[data-pin-issue="${id(1)}"]`).waitFor();
@@ -151,6 +146,7 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     await page.keyboard.press('Escape');
     for (const width of [390, 320]) {
       await page.setViewportSize({ width, height: 844 }); await pin(3).waitFor();
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const r = await rail.boundingBox(); assert.ok(r.x >= 0 && r.x + r.width <= width); assert.ok(Math.abs(r.y + r.height / 2 - 422) < 1);
     }
     items[2].activity = Array.from({ length: 6 }, (_, n) => ({ id: 'long-reply-' + n, kind: 'reply', created_at: '2026-11-20T12:00:00Z', payload: { author: 'Client', body: 'Long conversation item ' + n + ': ' + 'Additional detail. '.repeat(12) } }));

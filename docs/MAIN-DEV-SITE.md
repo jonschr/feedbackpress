@@ -6,7 +6,7 @@ Created November 20, 2026 in Cove as `feedbackpress-main-dev`.
 - WordPress: https://feedbackpress-main-dev.localhost:8453/wp-admin/
 - WordPress root: `/Users/jonschroeder/Cove/Sites/feedbackpress-main-dev.localhost/public`
 - Login: `cove login feedbackpress-main-dev` (native one-time administrator login; do not store a login URL here).
-- Plugin: `wp-content/plugins/feedbackpress` is a symlink to the working plugin checkout, `/Users/jonschroeder/Local Sites/FeedbackPress Plugin`. Source edits appear here immediately; this is a development site, not an immutable release installation.
+- Plugin: `wp-content/plugins/feedbackpress` is the canonical physical Git checkout, `/Users/jonschroeder/Cove/Sites/feedbackpress-main-dev.localhost/public/wp-content/plugins/feedbackpress`. `~/Local Sites/FeedbackPress Plugin` is a symlink alias for existing linked sites. Source edits appear here immediately; this is a development site, not an immutable release installation.
 - Theme: `sunday-bread`, a local child of the Ollie theme copied from Cove's Blueprint site. Design tokens live in its `theme.json`; the six pages, navigation, header and footer use native WordPress blocks.
 
 ## Fictional client

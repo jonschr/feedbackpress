@@ -351,9 +351,13 @@ header { justify-content: space-between; margin-bottom: 12px; }
 .popup-header .popup-move[data-pointer-focus] { outline: none; }
 .issue-popup[data-dragging] :is(.popup-header, .popup-move) { cursor: grabbing; }
 .popup-dock[aria-pressed=true] { color: var(--fp-ink); background: var(--fp-active); }
+/* Keep only the return controls on screen when the selected marker is far away. */
+.issue-popup[data-peeking] { height: auto !important; z-index: 2147483606; border-end-start-radius: 0; border-end-end-radius: 0; }
+.issue-popup[data-peeking] > :not(.popup-header) { display: none !important; }
+.issue-popup[data-peeking] .popup-move { cursor: pointer; }
 .issue-popup[data-docked] { z-index: 2147483600; border-radius: 0; box-shadow: -8px 0 24px var(--fp-shadow); }
-.pins:has(~ .issue-popup:is([data-docked], [data-positioned], [data-resized]):not([hidden])) .pin.is-selected:not(.is-dragging) { z-index: 2147483599; }
-.page-notes:has(~ .issue-popup:is([data-docked], [data-positioned], [data-resized]):not([hidden])):not(:has(.is-dragging)) { z-index: 2147483599; }
+.pins:has(~ .issue-popup:not([hidden])) .pin:not(.is-dragging) { z-index: 2147483599; }
+.page-notes:has(~ .issue-popup:not([hidden])):not(:has(.is-dragging)) { z-index: 2147483599; }
 :host([data-sidebar-side=left]) .issue-popup[data-docked] { box-shadow: 8px 0 24px var(--fp-shadow); }
 @media (hover: hover) and (pointer: fine) {
   .issue-popup[data-docked] { opacity: 0; }

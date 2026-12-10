@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.15 — December 10, 2026
+
+- Keep undocked issue boxes beside their numbered pin or sticky note, allowing overlap with neighboring notes.
+- Collapse offscreen conversations to a bottom title bar; click the issue number to return without losing an unsent reply.
+- Keep text-change boxes clear of their source text and restore current-page text selection and screenshot anchors.
+- Stop scroll-to-issue jumping around headers that appear or disappear while scrolling.
+- Open the sidebar when docking an issue, preserving its conversation and draft.
+
 ## 0.5.14 — December 7, 2026
 
 - Default to Issues by date ordered by Last edited: newest first. Remember explicit order and page-view choices per site in the browser across visits.

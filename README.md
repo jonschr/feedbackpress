@@ -2,7 +2,7 @@
 
 Visual feedback for WordPress, backed by one central FeedbackPress service.
 
-**0.5.14** requires an account key and compatible service; existing peer-sync feedback stays untouched and is not imported. The existing WordPress update feed offers this release to both legacy and central installations. After updating a legacy copy, connect an account key and select or create its central project in WordPress settings. See the [changelog](CHANGELOG.md).
+**0.5.15** requires an account key and compatible service; existing peer-sync feedback stays untouched and is not imported. The existing WordPress update feed offers this release to both legacy and central installations. After updating a legacy copy, connect an account key and select or create its central project in WordPress settings. See the [changelog](CHANGELOG.md).
 
 - Pin issues to page elements and discuss them with replies.
 - Capture screenshots and attach images, PDFs, spreadsheets or documents (15 MiB each).
@@ -40,6 +40,6 @@ The [central service plan](https://github.com/jonschr/feedbackpress/blob/main/do
 
 [GPL-2.0-or-later](LICENSE). Bundled [html2canvas-pro](assets/vendor/html2canvas-pro-LICENSE.txt) and [Plugin Update Checker](vendor/plugin-update-checker/license.txt) retain their MIT licenses. [Inter](assets/fonts/LICENSE-Inter.txt) and [Nunito](assets/fonts/LICENSE-Nunito.txt) use the SIL Open Font License.
 
-Local development checkout: `~/Local Sites/FeedbackPress Plugin`. Local Harrison Jet Guns and Laurel Preston Hollow link directly to this development checkout. Other local copies retain packaged installations.
+Canonical local development checkout: `~/Cove/Sites/feedbackpress-main-dev.localhost/public/wp-content/plugins/feedbackpress`. This is the physical Git checkout inside Cove Main Dev. `~/Local Sites/FeedbackPress Plugin` remains a symlink alias so existing linked sites, including Harrison and Phillips Foundation, use the same source. Other local copies retain packaged installations.
 
 The inline pushpin artwork is adapted from [randoogle’s Pushpin](https://openclipart.org/detail/16491/pushpin), released as CC0/public domain. See [source and license](assets/brand/LICENSE-pushpin.txt).
