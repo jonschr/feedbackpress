@@ -1,3 +1,9 @@
+# Published 0.5.15 — December 10, 2026
+
+[FeedbackPress 0.5.15](https://github.com/jonschr/feedbackpress/releases/tag/0.5.15) tags a4954df000e3d5076b071cd198f9f83e8870284c. All 154 ZIP files match committed source; draft and anonymous public ZIP/manifest/checksum downloads match byte for byte. ZIP SHA256: 5fa1b5c96561c444a04a4251e99dd6b46f8c490d395505d9a05765768567044b. Public assets passed before main/the updater feed advanced. Native Main Dev and Phillips Foundation checkers read the live 0.5.15 offer.
+
+The physical Git checkout is in Cove Main Dev's wp-content/plugins/feedbackpress. Phillips is active and linked directly to it. No service deployment, migration or real feedback changes. Validation scope and the installed-Chrome screenshot timing limitation are recorded below. Private publication artifacts: ~/Library/Application Support/FeedbackPress/private/release-0.5.15-20261210.
+
 # 0.5.15 release validation — December 10, 2026
 
 All 15 targeted browser suites pass: issue-anchor, issue-peek, issue-window, issue-resize, scroll-sticky, scroll-focus, sticky-notes, page-notes, text-changes, screenshot-pin, dock-persistence, mentions, comment-edit, write-queue and navigation-continuity. Requests/writes are intercepted. The screenshot suite passes all 12 scenarios in controlled Chromium after the installed-Chrome run exceeded the 180-second harness limit. scroll-focus now uses the visible return-number control when the issue is collapsed.
