@@ -1,3 +1,9 @@
+## Published 0.5.16 — December 11, 2026
+
+[FeedbackPress 0.5.16](https://github.com/jonschr/feedbackpress/releases/tag/0.5.16) is published as normal Latest, tagged source ddff20e15c9815d6802a38383e4737d16aa1adcd. Escape dismisses an open/loading ticket before its sidebar and preserves unsent replies. The shared ticket-close routine clears its matching fragment. All 154 installable ZIP files match committed source. ZIP SHA256: c8714d344c9b31a3434e05f428ddacb22ec29c842a612169cf8660581537f369. ZIP, manifest and checksum assets downloaded from the draft and anonymously after publication match prepared bytes; all public requests returned 200 with no observed throttling. Assets were verified before main advanced the update feed.
+
+All five focused intercepted browser suites pass on the release candidate: sidebar-toggle, issue-keyboard, dock-persistence, comment-edit and mentions. PHP/JavaScript syntax, WordPress.Security and native normal/update-AJAX updater checks pass. Main Dev's registered native checker reads the live 0.5.16 offer. No packaged update was installed, no real feedback was written, and no service code/schema/configuration or deployment changed. Private build/download/check receipts: ~/Library/Application Support/FeedbackPress/private/release-0.5.16-20261211. Prior 0.5.15 assets remain available for code rollback.
+
 ## Escape dismisses the ticket before the sidebar — December 11, 2026 (local working source)
 
 Escape now closes the selected/loading issue through the existing ticket-close workflow, preserves/reveals its open sidebar and focuses the sidebar dismiss button. A second Escape dismisses the sidebar. Attachment, mention, action-menu, edit and drag cancellation retain their existing priority. Matching ticket fragments are cleared in the shared close routine, including sidebar toggles. Unsent replies survive reopening.
