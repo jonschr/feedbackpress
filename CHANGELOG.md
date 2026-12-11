@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.17 — December 11, 2026
+
+- Preserve sidebar ticket positions through reload and page navigation when background activity arrives before the full issue list.
+
 ## 0.5.16 — December 11, 2026
 
 - Close the ticket first with Escape, keeping the sidebar open; press Escape again to close the sidebar. Preserve unsent replies and existing menu/edit cancellation.

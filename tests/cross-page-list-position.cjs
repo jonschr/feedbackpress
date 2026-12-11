@@ -18,6 +18,7 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
         const css = fs.readFileSync('assets/review.css', 'utf8').replace('"FeedbackPress Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif', '"FeedbackPress Inter", monospace');
         return route.fulfill({ contentType: 'text/css', body: css });
       }
+      if (url.pathname === '/api/sync/activity') return route.fulfill({ json: { issues: items, new_issues: items.slice(0, 6).map(item => item.id), cursor: 'fixture' } });
       if (url.pathname.startsWith('/api/')) {
         if (req.method() !== 'GET') writes++;
         if (url.pathname === '/api/issues') {
@@ -32,7 +33,7 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
         }
         return route.fulfill({ json: items.find(i => url.pathname.endsWith(i.id)) || {} });
       }
-      return route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><style>body{margin:0;min-height:1600px}#target{margin:200px;width:300px;height:150px}</style><div id="target">Target</div><script>addEventListener('pagehide',()=>{if(window.fixtureResetOnLeave)document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.issue-list').scrollTop=0});window.FeedbackPressConfig={api:'${base}/api/',home:'${base}',css:'${base}/review.css',nonce:'fixture',userName:'Reviewer',maxBytes:5242880}</script><script>${fs.readFileSync('assets/review.js', 'utf8')}</script><script>window.fixtureFirstListPaint=null;function paint(){const r=document.querySelector('#feedbackpress-root').shadowRoot,p=r.querySelector('.panel'),l=r.querySelector('.issue-list');if(!p.hidden&&getComputedStyle(document.querySelector('#feedbackpress-root')).visibility!=='hidden')fixtureFirstListPaint={scroll:l.scrollTop,loading:!!l.querySelector('.list-placeholder')};else requestAnimationFrame(paint)}requestAnimationFrame(paint)</script>` });
+      return route.fulfill({ contentType: 'text/html', body: `<!doctype html><meta charset="utf-8"><style>body{margin:0;min-height:${url.pathname === '/other/' ? '180px' : '1600px'}}#target{margin:200px;width:300px;height:150px}</style><div id="target">Target</div><script>addEventListener('pagehide',()=>{if(window.fixtureResetOnLeave)document.querySelector('#feedbackpress-root').shadowRoot.querySelector('.issue-list').scrollTop=0});window.FeedbackPressConfig={api:'${base}/api/',home:'${base}',css:'${base}/review.css',nonce:'fixture',userName:'Reviewer',maxBytes:5242880,activitySync:true}</script><script>${fs.readFileSync('assets/review.js', 'utf8')}</script><script>window.fixtureFirstListPaint=null;function paint(){const r=document.querySelector('#feedbackpress-root').shadowRoot,p=r.querySelector('.panel'),l=r.querySelector('.issue-list');if(!p.hidden&&getComputedStyle(document.querySelector('#feedbackpress-root')).visibility!=='hidden')fixtureFirstListPaint={scroll:l.scrollTop,loading:!!l.querySelector('.list-placeholder')};else requestAnimationFrame(paint)}requestAnimationFrame(paint)</script>` });
     });
     const page = await context.newPage(), errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(base); await page.getByRole('button', { name: 'View issues', exact: true }).click();
@@ -49,7 +50,14 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     const initialOffset = await offset();
     // A private row deliberately prevents carrying the shared full-view snapshot.
     assert.equal(await page.evaluate(() => JSON.parse(sessionStorage.getItem('feedbackpress-shared-cache:https://list-position.test::Reviewer')).view), null);
-    await page.evaluate(()=>window.fixtureResetOnLeave=true);
+    // A sync with newly discovered rows can beat the first full list on the next page.
+    await page.evaluate(() => {
+      window.fixtureResetOnLeave = true;
+      const key = 'feedbackpress-shared-cache:https://list-position.test::Reviewer';
+      const snapshot = JSON.parse(sessionStorage.getItem(key));
+      snapshot.known = [];
+      sessionStorage.setItem(key, JSON.stringify(snapshot));
+    });
     navigating = true; await list.locator(`[data-issue="${items[32].id}"] .issue-open`).click();
     await page.waitForURL(base + '/other/#feedbackpress=' + items[32].id, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.fixtureFirstListPaint);
@@ -67,6 +75,9 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     assert.equal(await list.locator(`[data-issue="${items[32].id}"].is-selected`).count(), 1);
     await list.evaluate(node => { node.scrollTop += 160; });
     const afterManual = await list.evaluate(node => node.scrollTop); await page.waitForTimeout(200); assert.equal(await list.evaluate(node => node.scrollTop), afterManual, 'Restoration must not fight later manual scrolling');
+    const beforeReload = await offset();
+    await page.reload(); await ready(); await page.evaluate(() => document.fonts.ready);
+    assert.ok(Math.abs(await offset() - beforeReload) < 1, 'Reload must keep the same reading position when activity arrives before the full list');
     // Existing rows remain scrollable while reopening refreshes their data.
     await panel.getByRole('button', { name: 'Dismiss issues', exact: true }).click();
     const refreshing = page.waitForRequest(req => new URL(req.url()).pathname === '/api/issues' && !new URL(req.url()).searchParams.has('path'));
@@ -103,6 +114,6 @@ const { chromium } = require('playwright'), fs = require('node:fs'), assert = re
     assert.equal(await list.evaluate(node => node.scrollTop), 0, 'A delayed pagination reset must not anchor to the selected previous-page issue');
     assert.equal(await list.locator('.issue-row').last().getAttribute('data-issue'), firstId);
     assert.equal(writes, 0); assert.deepEqual(errors, []);
-    console.log('PASS cross-page last-edited list preserves loading position and visible row through private-cache exclusion, delayed CSS/data/font reflow, and scrolling during refresh; manual scrolling and held sort/filter/pagination resets remain intact.');
+    console.log('PASS short/tall-page navigation and reload with early activity sync preserve loading position and visible row through private-cache exclusion, delayed CSS/data/font reflow, and scrolling during refresh; manual scrolling and held sort/filter/pagination resets remain intact.');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exitCode = 1; });

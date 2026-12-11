@@ -3830,8 +3830,8 @@
         const visible = new Set(issues.map(issue => issue.id));
         // Keep each visible row in place, including status changes received from another site.
         issues = issues.filter(issue => byId.has(issue.id) || issue.pending).map(issue => byId.has(issue.id) ? optimisticIssue(byId.get(issue.id)) : issue);
-        // The gateway offers all snapshot IDs; only an ID absent from the prior snapshot is new.
-        for (const id of data.new_issues || []) { const issue = byId.get(id); if (knownIssues && !knownIssues.has(id) && issue && !visible.has(id) && matches(issue)) { issues.push(issue); total++; } }
+        // Wait for the first full list before adding new snapshot rows to its saved scroll range.
+        for (const id of data.new_issues || []) { const issue = byId.get(id); if (listLoaded && knownIssues && !knownIssues.has(id) && issue && !visible.has(id) && matches(issue)) { issues.push(issue); total++; } }
         knownIssues = new Set(byId.keys());
         projectCounts = { open: 0, closed: 0, contains_private: false };
         statusCounts = Object.fromEntries(Object.keys(labels).map(status => [status, 0])); countedStatuses.clear();
