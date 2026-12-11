@@ -1,3 +1,9 @@
+## Escape dismisses the ticket before the sidebar — December 11, 2026 (local working source)
+
+Escape now closes the selected/loading issue through the existing ticket-close workflow, preserves/reveals its open sidebar and focuses the sidebar dismiss button. A second Escape dismisses the sidebar. Attachment, mention, action-menu, edit and drag cancellation retain their existing priority. Matching ticket fragments are cleared in the shared close routine, including sidebar toggles. Unsent replies survive reopening.
+
+The expanded sidebar-toggle regression fails against the previous handler and passes with the fix, covering a delayed detail response, undocked/docked/mobile tickets, focus, selection/fragment cleanup, two separate Escape presses and draft retention. Its old reply-count assertion was updated to the existing latest-comment behavior (reply counts open the latest comment rather than toggling the ticket). issue-keyboard, dock-persistence, comment-edit and mentions also pass with intercepted traffic; JavaScript syntax and git diff --check pass. Both repositories were fetched with no incoming commits. No service code/schema, real feedback, publication or deployment change.
+
 # Published 0.5.15 — December 10, 2026
 
 [FeedbackPress 0.5.15](https://github.com/jonschr/feedbackpress/releases/tag/0.5.15) tags a4954df000e3d5076b071cd198f9f83e8870284c. All 154 ZIP files match committed source; draft and anonymous public ZIP/manifest/checksum downloads match byte for byte. ZIP SHA256: 5fa1b5c96561c444a04a4251e99dd6b46f8c490d395505d9a05765768567044b. Public assets passed before main/the updater feed advanced. Native Main Dev and Phillips Foundation checkers read the live 0.5.15 offer.

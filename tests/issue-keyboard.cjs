@@ -100,7 +100,8 @@ const path = require('node:path');
     });
     await selected(2); assert.equal(writes.length, count + 1);
     // Mouse-only shortcuts work on passive pins, but Escape clears stale targeting.
-    await page.keyboard.press('Escape'); await page.keyboard.press('2'); assert.equal(writes.length, count + 1);
+    await page.keyboard.press('Escape'); assert.equal(await panel.isVisible(), true);
+    await page.keyboard.press('Escape'); assert.equal(await panel.isVisible(), false); await page.keyboard.press('2'); assert.equal(writes.length, count + 1);
     const pin = page.locator(`[data-pin-issue="${items[3].id}"]`);
     await pin.hover(); await status('3', 4, 'doing'); assert.equal(await popup.isVisible(), false);
     await page.mouse.move(5, 5); await page.keyboard.press('3'); assert.equal(writes.length, count + 2);

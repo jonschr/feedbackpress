@@ -1371,7 +1371,6 @@
   }
   function toggleSidebarIssue(id) {
     if (selected?.id !== id) return showIssue(id);
-    if (location.hash === '#feedbackpress=' + id) history.replaceState(history.state, '', location.pathname + location.search);
     closeIssue();
     panel.querySelector(`[data-issue="${id}"] .issue-open`)?.focus({ preventScroll: true });
   }
@@ -1513,7 +1512,10 @@
       job.animation.finished.then(() => { if (issueReturn === job) stopIssueReturn(); }).catch(() => {});
     });
   }
-  function closeIssue() { issueRequest++; openingIssue = 0; finishIssueWindowDrag(); returnIssueToSticky(); stopTextSession(); cancelLocate(); imageDropJob = null; clearImageDrop(); captureThreadScroll(); clearAttachments(); selected = null; targetIssueShortcuts(null); issuePopup.hidden = true; tether.hidden = true; if (open) { prepareListReveal(); panel.hidden = false; } render(); drawPins(); }
+  function closeIssue() {
+    if (selected && location.hash === '#feedbackpress=' + selected.id) history.replaceState(history.state, '', location.pathname + location.search);
+    issueRequest++; openingIssue = 0; finishIssueWindowDrag(); returnIssueToSticky(); stopTextSession(); cancelLocate(); imageDropJob = null; clearImageDrop(); captureThreadScroll(); clearAttachments(); selected = null; targetIssueShortcuts(null); issuePopup.hidden = true; tether.hidden = true; if (open) { prepareListReveal(); panel.hidden = false; } render(); drawPins();
+  }
   async function stepIssue(direction) {
     if (busy || steppingPage) return;
     const items = navigationIssues();
@@ -2872,7 +2874,8 @@
       else if (!environmentSwitcher.hidden) { consume(); setEnvironments(false); environmentControl.focus({ preventScroll: true }); }
       else if (!shareBar.hidden) { consume(); setSharing(false); }
       else if (filterOpen && root.activeElement?.closest('.status-filter, .status-filter-options')) { consume(); closeStatusFilter(true); }
-      else if (openingIssue || picking || draft || selected || open || !identity.hidden || !notice.hidden) { consume(); dismissInterface(); }
+      else if (openingIssue || selected) { consume(); closeIssue(); (panel.hidden ? viewButton : panel.querySelector('[aria-label="Dismiss issues"]')).focus(); }
+      else if (picking || draft || open || !identity.hidden || !notice.hidden) { consume(); dismissInterface(); }
       return;
     }
     if (busy || lightbox.open || event.repeat) return;

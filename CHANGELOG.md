@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.16 — December 11, 2026
+
+- Close the ticket first with Escape, keeping the sidebar open; press Escape again to close the sidebar. Preserve unsent replies and existing menu/edit cancellation.
+
 ## 0.5.15 — December 10, 2026
 
 - Keep undocked issue boxes beside their numbered pin or sticky note, allowing overlap with neighboring notes.
