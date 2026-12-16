@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.18 — December 16, 2026
+
+- Keep tickets accessible when their original page is missing, unavailable or redirects to a different anchor. Show the original page path beside the conversation.
+- Drag images and other supported files onto a new ticket to attach them without losing the title or description; upload them when submitting.
+- Use the pushpin cursor only for sticky-note placement, with a crosshair for numbered pins and a text cursor for text editing.
+- Keep only the issue number and close icon visible in an idle issue header; reveal the other controls on hover or keyboard focus.
+
 ## 0.5.17 — December 11, 2026
 
 - Preserve sidebar ticket positions through reload and page navigation when background activity arrives before the full issue list.

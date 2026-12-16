@@ -190,6 +190,16 @@
   if (scope === 'current') grouping = 'none';
   const issueCache = new Map(), issueReads = new Map(), privateIssueIds = new Set();
   const cacheKey = 'feedbackpress-shared-cache:' + c.home + ':' + (c.network || '') + ':' + (c.authorId || c.userName || 'guest');
+  const issueNavigationKey = 'feedbackpress-issue-navigation:' + cacheKey;
+  try {
+    const target = JSON.parse(sessionStorage.getItem(issueNavigationKey) || 'null');
+    sessionStorage.removeItem(issueNavigationKey);
+    // Redirect destinations can replace the ticket fragment with their own anchor.
+    // Consume only a fresh, explicit selection from this tab/project/reviewer.
+    if (target && /^[a-f0-9-]{36}$/.test(target.id) && Number.isFinite(target.at) && Date.now() - target.at >= 0 && Date.now() - target.at < 60000 && !/^#feedbackpress=[a-f0-9-]{36}$/.test(location.hash)) {
+      history.replaceState(history.state, '', location.pathname + location.search + '#feedbackpress=' + target.id);
+    }
+  } catch (_) { /* Storage is optional; ordinary ticket fragments still work. */ }
   const cacheLifetime = 30000;
   let cacheSaveTimer = null, restoringList = false, cacheDenied = false, knownIssues = null, loadedListSignature = null;
   const listSignature = () => JSON.stringify([sort, grouping, scope, scope === 'current' ? pagePath : '', search, filter, listPage]);
@@ -330,9 +340,9 @@
   }, { class: 'fp-icon-button', 'data-setting': 'layout' });
   const markerStyleControl = button('', () => {
     if (pinDrag) return;
-    stopIssueReturn(); markerStyle = markerStyle === 'sticky' ? 'pins' : 'sticky';
+    stopIssueReturn(); stopPinPress(); markerStyle = markerStyle === 'sticky' ? 'pins' : 'sticky';
     try { localStorage.setItem(markerStyleKey, markerStyle); } catch (_) {}
-    updatePresentationControls(); drawPins(); positionDraft();
+    updatePresentationControls(); updatePlacementCursor(); drawPins(); positionDraft();
   }, { class: 'fp-icon-button', 'data-setting': 'markers' });
   function updatePresentationControls() {
     for (const [control, value, glyph, label, next, desktop] of [
@@ -1042,8 +1052,9 @@
   }
   function imageDropInfo(event) {
     if (![...(event.dataTransfer?.types || [])].includes('Files') || lightbox.open || !identity.hidden) return null;
-    const surface = event.composedPath().find(node => node instanceof Element && node.matches('.issue-row, .issue-popup'));
+    const surface = event.composedPath().find(node => node instanceof Element && (node === composer || node.matches('.issue-row, .issue-popup')));
     if (!surface || surface.hidden) return null;
+    if (surface === composer) return draft ? { surface, draft: true, blocked: busy ? 'Finish the current action before attaching files.' : '' } : null;
     const id = surface === issuePopup ? selected?.id : surface.dataset.issue;
     const issue = issueCache.get(id)?.issue || issues.find(item => item.id === id) || (selected?.id === id ? selected : null);
     if (!issue) return null;
@@ -1057,7 +1068,7 @@
     if (imageDropTarget !== info.surface || imageDropTarget.classList.contains('image-drop-blocked') !== Boolean(info.blocked)) {
       clearImageDrop(); imageDropTarget = info.surface;
       imageDropTarget.classList.add('image-drop-active'); imageDropTarget.classList.toggle('image-drop-blocked', Boolean(info.blocked));
-      imageDropTarget.append(el('div', { class: 'image-drop-hint', role: 'status' }, icon('image'), el('strong', {}, info.blocked || (imageDropJob?.issueId === info.issue.id ? 'Add files to this reply' : 'Drop files to reply to #' + info.issue.number)), el('small', {}, info.blocked ? 'No files will be attached.' : 'Shared attachment reply · 15 MiB per file')));
+      imageDropTarget.append(el('div', { class: 'image-drop-hint', role: 'status' }, icon('image'), el('strong', {}, info.blocked || (info.draft ? 'Drop files to attach to this ticket' : imageDropJob?.issueId === info.issue.id ? 'Add files to this reply' : 'Drop files to reply to #' + info.issue.number)), el('small', {}, info.blocked ? 'No files will be attached.' : info.draft ? 'Uploads when you submit · 15 MiB per file' : 'Shared attachment reply · 15 MiB per file')));
     }
     clearTimeout(imageDropTimer); imageDropTimer = setTimeout(clearImageDrop, 1200);
   });
@@ -1068,6 +1079,7 @@
     if (info.blocked) return message(info.blocked);
     const files = [...event.dataTransfer.files];
     if (!files.length) return;
+    if (info.draft) { composer.querySelector('form')?.feedbackpressAddFiles(files); return; }
     const invalid = files.map(attachmentError).find(Boolean);
     if (invalid) return message(invalid);
     const id = info.issue.id;
@@ -1528,6 +1540,24 @@
     }
     else if (items[next]) await showIssue(items[next].id);
   }
+  const issuePageChecks = new Map();
+  function canOpenIssuePage(path) {
+    const cached = issuePageChecks.get(path);
+    if (cached && Date.now() - cached.at < 60000) return cached.promise;
+    const promise = (async () => {
+      try {
+        const url = new URL(c.home + path);
+        if (url.origin !== location.origin) return false;
+        const response = await fetch(url, { method: 'HEAD', credentials: 'same-origin', mode: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(2500) });
+        const type = response.headers.get('content-type');
+        return response.ok && (!type || /html/i.test(type));
+      } catch (_) { return false; }
+    })();
+    issuePageChecks.delete(path);
+    issuePageChecks.set(path, { at: Date.now(), promise });
+    if (issuePageChecks.size > 64) issuePageChecks.delete(issuePageChecks.keys().next().value);
+    return promise;
+  }
   async function showIssue(id, scroll = true, commentId = null) {
     if (!commentId) try {
       const target = JSON.parse(sessionStorage.getItem(commentTargetKey) || 'null');
@@ -1542,12 +1572,17 @@
     captureListScroll(); captureThreadScroll(); const keepPosition = hasListPosition;
     const ticket = ++issueRequest; openingIssue = ticket;
     const cached = issueCache.get(id)?.issue || issues.find(issue => issue.id === id) || pageIssues.find(issue => issue.id === id);
-    const display = issue => {
+    const display = async issue => {
       if (ticket !== issueRequest || cacheDenied) return false;
       // Direct links also arrive here after the original page redirects.
       if (issue.path !== pagePath && location.hash !== '#feedbackpress=' + issue.id) {
-        if (commentId) try { sessionStorage.setItem(commentTargetKey, JSON.stringify({ issueId: id, commentId, at: Date.now() })); } catch (_) {}
-        preserveListNavigation(); location.assign(c.home + issue.path + '#feedbackpress=' + issue.id); return false;
+        const available = await canOpenIssuePage(issue.path);
+        if (ticket !== issueRequest || cacheDenied) return false;
+        if (available) {
+          if (commentId) try { sessionStorage.setItem(commentTargetKey, JSON.stringify({ issueId: id, commentId, at: Date.now() })); } catch (_) {}
+          try { sessionStorage.setItem(issueNavigationKey, JSON.stringify({ id: issue.id, at: Date.now() })); } catch (_) {}
+          preserveListNavigation(); location.assign(c.home + issue.path + '#feedbackpress=' + issue.id); return false;
+        }
       }
       if (scroll && issue.path === pagePath && issue.target.selector) {
         const scroller = document.scrollingElement, left = scroller.scrollLeft, top = scroller.scrollTop;
@@ -1569,12 +1604,12 @@
       if (scroll && !keepPosition && !panel.hidden) { panel.querySelector(`[data-issue="${issue.id}"]`)?.scrollIntoView({ block: 'nearest', behavior: 'instant' }); captureListScroll(); saveView(); }
       return true;
     };
-    if (cached && !display(optimisticIssue(cached))) { openingIssue = 0; return; }
+    if (cached && !await display(optimisticIssue(cached))) { if (openingIssue === ticket) openingIssue = 0; return; }
     try {
       if (cached?.pending) return;
       const issue = await readIssue(id);
       if (ticket !== issueRequest) return;
-      if (!cached) display(issue);
+      if (!cached) await display(issue);
       else {
         const known = issueCache.get(id)?.issue;
         if (!known || !(Number(known.revision) > Number(issue.revision))) applyIssue(issue);
@@ -2228,7 +2263,7 @@
       button(icon('previous'), () => stepIssue(-1), { class: 'fp-icon-button', 'aria-label': 'Previous issue', title: 'Previous issue', 'data-tooltip-shortcut': '← / ↑', 'aria-keyshortcuts': 'ArrowLeft ArrowUp', disabled: index <= 0 && listPage <= 1 }),
       button(icon('next'), () => stepIssue(1), { class: 'fp-icon-button', 'aria-label': 'Next issue', title: 'Next issue', 'data-tooltip-shortcut': '→ / ↓', 'aria-keyshortcuts': 'ArrowRight ArrowDown', disabled: index >= items.length - 1 && listPage * 50 >= total }),
       button(icon('dock'), toggleIssueWindowDock, { class: 'fp-icon-button popup-dock', 'aria-label': issueWindowDocked ? 'Undock issue window' : 'Dock issue window', 'aria-pressed': String(issueWindowDocked), disabled: innerWidth < 900 }),
-      issueActions, button(icon('close'), () => { if (!busy) { closeIssue(); (panel.hidden ? viewButton : panel.querySelector('[aria-label="Dismiss issues"]')).focus(); } }, { class: 'fp-icon-button', 'aria-label': 'Dismiss issue', 'aria-keyshortcuts': 'Escape' }))));
+      issueActions, button(icon('close'), () => { if (!busy) { closeIssue(); (panel.hidden ? viewButton : panel.querySelector('[aria-label="Dismiss issues"]')).focus(); } }, { class: 'fp-icon-button popup-close', 'aria-label': 'Dismiss issue', 'aria-keyshortcuts': 'Escape' }))));
     const replies = issue.activity.filter(event => event.kind === 'reply');
     const filesFor = id => issue.files.filter(file => (file.comment_id || issue.id) === id);
     const thread = el('div', { class: 'issue-thread', 'aria-label': 'Conversation' }, textChangeView(issue), commentView(issue, filesFor(issue.id)));
@@ -2236,6 +2271,7 @@
     const known = new Set([issue.id, ...replies.map(event => event.id)]);
     const unmatched = issue.files.filter(file => !known.has(file.comment_id || issue.id));
     if (unmatched.length) thread.append(el('div', { class: 'attachment-strip', role: 'group', 'aria-label': 'Uploads awaiting comment sync' }, ...unmatched.map(attachmentThumbnail)));
+    if (issue.path !== pagePath) issuePopup.append(el('p', { class: 'issue-page-context subtle', role: 'note' }, 'Viewing this ticket away from its original page: ', el('a', { href: c.home + issue.path }, pageLabel(issue.path))));
     issuePopup.append(thread);
     const reply = el('textarea', { name: 'body', rows: 2, maxlength: 10000, required: true, placeholder: 'Reply or attach files…', 'aria-label': 'Reply', 'aria-keyshortcuts': 'Meta+Enter Control+Enter', oninput: event => replyDrafts.set(issue.id, event.target.value) }); reply.value = replyDrafts.get(issue.id) || '';
     const files = replyFiles.get(issue.id) || []; replyFiles.set(issue.id, files);
@@ -2475,13 +2511,14 @@
       attached.replaceChildren(...files.map((file, index) => el('div', { class: 'attached-file' }, el('small', {}, file.name), button(icon('close'), () => { files.splice(index, 1); renderFiles(); }, { class: 'fp-icon-button', 'aria-label': 'Remove ' + file.name, title: 'Remove ' + file.name }))));
       positionDraft();
     }
-    input.addEventListener('change', () => {
-      for (const file of input.files) {
+    function addFiles(incoming) {
+      for (const file of incoming) {
         const error = attachmentError(file); if (error) { message(error); continue; }
         if (!files.some(existing => existing.name === file.name && existing.size === file.size && existing.lastModified === file.lastModified)) files.push(file);
       }
-      input.value = ''; renderFiles();
-    });
+      renderFiles();
+    }
+    input.addEventListener('change', () => { addFiles(input.files); input.value = ''; });
     const initialStatus = el('input', { type: 'hidden', name: 'status', value: 'todo' });
     const statusPicker = el('div', { class: 'composer-status' });
     const setInitialStatus = status => {
@@ -2531,6 +2568,7 @@
     form.prepend(originalCopy,replacementField); form.append(summary);
     form.feedbackpressModes = modes;
     form.feedbackpressFiles = files;
+    form.feedbackpressAddFiles = addFiles;
     composer.replaceChildren(modes, el('div', { class: 'composer-top' }, statusPicker, button(icon('close'), () => { if (!busy) startPick(); }, { class: 'fp-icon-button', 'aria-label': 'Close feedback', 'aria-keyshortcuts': 'Escape', title: 'Discard this pin' })), form);
     composer.hidden = false; draftPin.hidden = !draft.selector; positionDraft();
     if (selection && selection.node === textNode) {
@@ -2793,7 +2831,7 @@
     placementPress = null; job.animations.forEach(animation => animation.cancel()); job.node.remove(); draftPin.style.visibility = '';
   }
   function pressPlacementPin(event) {
-    if (!placementCursorSvg || !draft?.selector || !event.detail || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (markerStyle !== 'sticky' || textPicking || !placementCursorSvg || !draft?.selector || !event.detail || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     stopPinPress();
     const svg = placementCursorSvg.cloneNode(true);
     const node = el('span', { class: 'placement-press', 'aria-hidden': 'true', style: `left:${event.clientX - 50}px;top:${event.clientY - 71}px` }, svg);
@@ -2811,7 +2849,7 @@
     if (!picking) { placementCursorStyle.textContent = ''; return; }
     if (textPicking) { placementCursorStyle.textContent='html,body,body *:not(#feedbackpress-root){cursor:text!important}#feedbackpress-root{cursor:auto!important}';return; }
     const ink = getComputedStyle(host).getPropertyValue('--fp-todo-ink').trim();
-    placementCursorSvg = ink ? placementPinArtwork(ink) : null;
+    placementCursorSvg = markerStyle === 'sticky' && ink ? placementPinArtwork(ink) : null;
     const cursor = placementCursorSvg ? `url("data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(placementCursorSvg))}") 50 71, crosshair` : 'crosshair';
     placementCursorStyle.textContent = `html, body, body *:not(#feedbackpress-root){cursor:${cursor}!important}#feedbackpress-root{cursor:auto!important}`;
   }
@@ -3040,6 +3078,7 @@
     return { node: document.body, approximate: true };
   }
   function targetPoint(issue, resolved = resolveTarget(issue)) {
+    if (issue.path !== pagePath) return null;
     if (!issue.target.selector) {
       const pin = pageNotePins.querySelector(`[data-pin-issue="${issue.id}"]`), rect = pin ? pin.querySelector('.pin-number').getBoundingClientRect() : { left: parseFloat(pageNoteDrop.style.left) || 12, top: parseFloat(pageNoteDrop.style.top) || innerHeight / 2, width: 0, height: 0 };
       return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };

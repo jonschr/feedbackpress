@@ -19,6 +19,14 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
  const page=await context.newPage();page.on('pageerror',error=>errors.push(error.message));await page.goto(base);await page.getByRole('button',{name:'View issues',exact:true}).click();await page.locator('.issue-open').first().click();
  const popup=page.getByRole('region',{name:'Issue details',exact:true}),handle=popup.getByRole('button',{name:'Move issue window',exact:true}),panel=page.getByRole('complementary',{name:'Issues',exact:true}),pin=page.locator(`.pins [data-pin-issue="${id}"]`);
  const box=()=>popup.boundingBox(),settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ await popup.waitFor();await page.mouse.move(50,50);await settle();
+ const status=popup.locator('.popup-status'),dock=popup.locator('.popup-dock'),close=popup.getByRole('button',{name:'Dismiss issue',exact:true});
+ const idleHeader=await popup.locator('.popup-header').boundingBox();
+ assert.equal(await status.evaluate(n=>getComputedStyle(n).opacity),'0');assert.equal(await dock.evaluate(n=>getComputedStyle(n).opacity),'0');
+ assert.equal(await handle.evaluate(n=>getComputedStyle(n).opacity),'1');assert.equal(await close.evaluate(n=>getComputedStyle(n).opacity),'1');
+ await popup.locator('.issue-thread').hover();assert.equal(await status.evaluate(n=>getComputedStyle(n).opacity),'1');assert.equal(await dock.evaluate(n=>getComputedStyle(n).opacity),'1');assert.deepEqual(await popup.locator('.popup-header').boundingBox(),idleHeader,'Revealing controls must not shift the header');
+ await page.mouse.move(50,50);await page.keyboard.press('Tab');await dock.focus();assert.equal(await status.evaluate(n=>getComputedStyle(n).opacity),'1','Keyboard focus reveals header controls');
+ await page.evaluate(()=>document.querySelector('#feedbackpress-root').shadowRoot.activeElement?.blur());
  await handle.hover(); assert.equal(await page.getByRole('tooltip').isVisible(),false); assert.equal(await handle.getAttribute('data-tooltip'),null);
  const marker=await pin.boundingBox(),target=JSON.stringify(issue.target);let original=await box(),h=await handle.boundingBox();
  await page.mouse.move(h.x+h.width/2,h.y+h.height/2);await page.mouse.down();await page.mouse.move(h.x+h.width/2+100,h.y+h.height/2+95,{steps:8});await page.mouse.up();assert.equal(await handle.evaluate(node=>getComputedStyle(node).outlineStyle),'none');let moved=await box();assert.ok(moved.x>original.x+70&&moved.y>original.y+70,JSON.stringify({original,moved}));assert.deepEqual(await pin.boundingBox(),marker);assert.equal(JSON.stringify(issue.target),target);assert.equal(writes,0);
