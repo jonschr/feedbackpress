@@ -2126,7 +2126,8 @@
     if (selected?.id === issueId && !issuePopup.hidden) renderIssue();
   }
   function canShareIssue(issue) { return c.canShareReviewLinks && !issue.pending && issue.visibility !== 'private'; }
-  function hasIssueActions(issue) { return !issue.pending && (ownsComment(issue) || canShareIssue(issue) || issue.target.selector && !issue.target.text_change); }
+  function canEditIssueUrl(issue) { return c.privateNotes && !issue.pending && !issue.pending_edit && (issue.visibility !== 'private' || ownsComment(issue)); }
+  function hasIssueActions(issue) { return !issue.pending && (ownsComment(issue) || canEditIssueUrl(issue) || canShareIssue(issue) || issue.target.selector && !issue.target.text_change); }
   async function copyIssueReviewLink(issue, trigger) {
     await perform(trigger, async () => {
       const data = await (await api('admin/review-link')).json();
@@ -2152,7 +2153,7 @@
       if (privateNote) editPrivateNote(item, issueId);
       else editComment(item, issueId, sidebar);
     }));
-    if (kind === 'issue' && editable && c.privateNotes) menu.append(action('Edit URL', () => editIssueUrl(item, sidebar)));
+    if (kind === 'issue' && canEditIssueUrl(item)) menu.append(action('Edit URL', () => editIssueUrl(item, sidebar)));
     if (kind === 'issue' && canShareIssue(item)) menu.append(action('Copy magic link', () => copyIssueReviewLink(item, trigger)));
     if (kind === 'issue' && item.target.selector && !item.target.text_change) menu.append(action('Make page note', () => withIdentity(() => saveIssueTarget(item, pageNoteTarget()))));
     if (editable && c.privateNotes) {
@@ -2178,7 +2179,7 @@
     return el('span', { class: 'note-action-container' }, trigger, menu);
   }
   function editIssueUrl(issue, sidebar = false) {
-    if (!c.privateNotes || !ownsComment(issue) || issue.pending) return;
+    if (!canEditIssueUrl(issue)) return;
     editDrafts.set(issue.id, { issue: issue.id, field: 'url', sidebar, url: c.home + issue.path, revision: issue.revision });
     renderNoteSurfaces(issue.id, sidebar);
     (sidebar ? panel : issuePopup).querySelector(`[data-edit-comment="${issue.id}"] input`)?.focus({ preventScroll: true });

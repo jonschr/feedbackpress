@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.20 — December 22, 2026
+
+- Show Edit URL for shared notes added by other reviewers, including page notes and text-change suggestions. Requires service 0.1.13.
+- Preserve the note's author, thread, files and privacy. Text editing, deletion and privacy changes retain their existing owner controls.
+
 ## 0.5.19 — December 22, 2026
 
 - Turn on Private note before submitting new feedback, including text-change suggestions; private drafts, files and retries remain in memory only. Requires service 0.1.12.

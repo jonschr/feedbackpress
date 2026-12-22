@@ -71,6 +71,17 @@ const {chromium}=require('playwright'),fs=require('node:fs'),assert=require('nod
   await page.setViewportSize({width:1280,height:900});await start();assert.equal(await composer.getByRole('switch',{name:'Private note',exact:true}).isChecked(),false,'Each new note starts shared');
   await composer.getByRole('switch',{name:'Private note',exact:true}).check();await composer.getByRole('button',{name:'Text change',exact:true}).click();await composer.getByRole('textbox',{name:'Change text to',exact:true}).fill('PRIVATE_TEXT_CHANGE_SENTINEL');
   await composer.locator('button[type=submit]').click();await idle();assert.equal(items.at(-1).visibility,'private');assert.equal(items.at(-1).target.text_change.proposed,'PRIVATE_TEXT_CHANGE_SENTINEL');assert.ok(!(await storage()).includes('PRIVATE_'));
+  // Another author's shared page note exposes URL editing without granting their owner controls.
+  const other={...structuredClone(items[0]),id:crypto.randomUUID(),number:50,title:'Another reviewer page note',body:'Keep the other reviewer wording',author:'Another reviewer',author_id:'other',owner_id:'other',visibility:'shared',revision:1,edit_revision:1,path:'/',target:{selector:'',x:.5,y:.5}};items.push(other);
+  await page.goto(home+'/#feedbackpress='+other.id);await popup.waitFor();await popup.getByRole('button',{name:'Actions for issue',exact:true}).click();
+  await popup.locator('.note-actions:popover-open').getByRole('button',{name:'Edit URL',exact:true}).waitFor();
+  assert.deepEqual(await popup.locator('.note-actions:popover-open').getByRole('button').allTextContents(),['Edit URL']);
+  await popup.locator('.note-actions:popover-open').getByRole('button',{name:'Edit URL',exact:true}).click();await url.fill('/moved-by-another-reviewer/?a=one%20two');await popup.getByRole('button',{name:'Save URL',exact:true}).click();await url.waitFor({state:'detached'});
+  assert.equal(other.path,'/moved-by-another-reviewer/?a=one%20two');assert.equal(other.owner_id,'other');assert.equal(other.body,'Keep the other reviewer wording');assert.equal(other.visibility,'shared');assert.deepEqual(writes.at(-1).data,{action:'url',path:other.path,revision:1});
+  await popup.getByRole('button',{name:'Dismiss issue',exact:true}).click();
+  const view=page.getByRole('button',{name:'View issues',exact:true});if(await view.isVisible())await view.click();
+  await page.getByRole('combobox',{name:'Order issues',exact:true}).selectOption('created_desc');
+  const otherRow=page.locator(`[data-issue="${other.id}"]`);await choose(otherRow,'Edit URL');await otherRow.getByRole('textbox',{name:'Note URL',exact:true}).fill('/cancelled-other/');await otherRow.getByRole('button',{name:'Cancel',exact:true}).click();assert.equal(other.path,'/moved-by-another-reviewer/?a=one%20two');
   // Losing native login removes the composer privacy control on the next page.
   actor='';await page.goto(home+'/guest/');await page.getByRole('button',{name:'Leave feedback',exact:true}).click();await page.keyboard.press('p');await composer.waitFor();assert.equal(await composer.getByRole('switch',{name:'Private note',exact:true}).count(),0);assert.deepEqual(errors,[]);
   console.log('PASS Private create/toggle/retry/files/persistence, URL ownership UI, query/subdirectory validation, stale draft retention, cancel/no-op, sidebar/mobile and guest controls.');
