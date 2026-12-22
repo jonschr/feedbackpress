@@ -2,6 +2,10 @@
 
 For clients reviewing a gated live site without a WordPress login, see [Client review links](REVIEW-LINKS.md). Review links grant shared feedback access only; private notes still require WordPress login.
 
+With service 0.1.12 installed, turn on **Private note** in the new-feedback composer before submitting to create an issue visible only to your logged-in WordPress email. Each new draft starts shared. The choice also applies to text-change suggestions and protects the complete thread and attachments. Keep the page open while private work saves or retries; it stays out of persistent browser storage.
+
+Choose **Edit URL** from your original note's three-dot menu in the sidebar or issue window, enter a URL on this site or a path such as `/about/?view=full`, and choose **Save URL**. Replies, files, the note number and privacy stay together. The existing pin target is retained for the new page. URL changes require the logged-in owner and reject stale saves while keeping the draft. Other sites, URLs outside a WordPress subdirectory installation, fragments and credential-bearing URLs are rejected. These controls require service 0.1.12.
+
 The current central-service beta is documented in [Central service testing](CENTRAL-TESTING.md). It replaces the peer-sync backend; old shared-key and peer endpoints are no longer active.
 
 
@@ -25,6 +29,8 @@ Open the three-dot button next to **your** issue, reply, or private note for **E
 Click the author name below an original comment or saved reply to change that comment’s displayed attribution. Choose an existing person or **Add person…** to enter a name and email. Each reply changes independently; reassignment does not transfer edit/delete ownership. Guest reviewers must verify their email or log in before making changes.
 
 Double-click the title or description of a ticket you can edit, or your reply/private-note text, to edit that field in place. Click elsewhere inside that ticket, or press Cmd/Ctrl+Enter, to commit it. Escape discards the field changes and keeps the ticket/sidebar open. Inline fields have no Save/Cancel buttons. The first non-link click elsewhere in the ticket commits the edit; use a subsequent click to operate a ticket control. Clicking outside the ticket does not save it. Escape from a pristine new-ticket composer closes review entirely. The other field and unsent reply remain intact. Links keep their native behavior. **Edit** remains in the three-dot menu and opens the full editor with Save/Cancel; restoring a failed edit also uses that full editor. Existing ownership and revision checks still apply.
+
+Dictate directly into a new or existing ticket title without a typing cutoff. When saving a note title with an empty description, the first sentence stays in the title and the remaining sentences become its description. A single sentence stays intact, and an existing description is preserved. With the long-title service update installed, titles and descriptions each support up to 20,000 characters; an oversized save keeps the draft for editing instead of truncating it. Text-change suggestions keep their own wording workflow.
 
 Shared replies and your private human/agent notes appear together in posting order, oldest first. Editing or making a note public preserves its original position. Today’s posts show relative times (seconds/minutes/hours ago); earlier local calendar days show a short date and time without the year. Hover the time for the exact timestamp. Visible times refresh locally without replacing the thread or disturbing drafts.
 

@@ -98,8 +98,16 @@ final class API {
         $route('/issues', 'GET', [self::class, 'listing'], $read);
         $route('/issues', 'POST', function ($r) {
             $body = ['title' => $r->get_param('title'), 'body' => $r->get_param('body') ?? '', 'mentions' => self::mentions($r), 'path' => $r->get_param('path'), 'target' => $r->get_param('target'), 'status' => $r->get_param('status') ?? 'todo', 'author' => Identity::request($r)];
+            if ($r->has_param('visibility')) {
+                $visibility = $r->get_param('visibility');
+                if (!in_array($visibility, ['shared', 'private'], true)) throw new \InvalidArgumentException('Choose shared or private visibility.');
+                if ($visibility === 'private') {
+                    $body['mentions'] = [];
+                }
+                $body['visibility'] = $visibility;
+            }
             return Service::view(Service::request('POST', '/issues', $body, self::key($r)));
-        });
+        }, fn($r) => $r->get_param('visibility') === 'private' ? self::privateWrite($r) : self::write($r));
         $route($id, 'GET', fn($r) => Service::view(Service::request('GET', '/issues/' . $r['id'])), $read);
         foreach (['status', 'target'] as $action) $route($id . '/' . $action, 'POST', fn($r) => Service::view(Service::request('PATCH', '/issues/' . $r['id'] . '/' . $action, ['revision' => (int) $r->get_param('revision'), $action => $r->get_param($action)], self::key($r))));
         $route($id . '/replies', 'POST', function ($r) {
@@ -116,7 +124,7 @@ final class API {
         });
         foreach ([$id . '/manage', $id . '/comments/(?P<comment_id>[a-f0-9-]{36})/manage'] as $path) $route($path, 'POST', function ($r) {
             $body = ['revision' => (int) $r->get_param('revision'), 'action' => $r->get_param('action')];
-            foreach (['body','title','mentions','proposed_text'] as $key) if ($r->has_param($key)) $body[$key] = $key === 'mentions' ? self::mentions($r) : $r->get_param($key);
+            foreach (['body','title','mentions','proposed_text','path'] as $key) if ($r->has_param($key)) $body[$key] = $key === 'mentions' ? self::mentions($r) : $r->get_param($key);
             $path = '/issues/' . $r['id'] . ($r->get_param('comment_id') ? '/comments/' . $r['comment_id'] : '') . '/manage';
             $result = Service::request('POST', $path, $body, self::key($r), true);
             return !empty($result['deleted']) ? $result : Service::view($result);

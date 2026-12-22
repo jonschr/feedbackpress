@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.19 — December 22, 2026
+
+- Turn on Private note before submitting new feedback, including text-change suggestions; private drafts, files and retries remain in memory only. Requires service 0.1.12.
+- Update your note's page URL from Edit URL in its dropdown, preserving its thread, attachments, pin target and privacy. Requires service 0.1.12.
+- Instruct agents to preserve existing privacy unless the user specifically requests a visibility change.
+- Keep full dictated titles while typing and move sentences after the first into an empty description on save.
+- Use the flat draft marker when sticky-note mode is disabled.
+
 ## 0.5.18 — December 16, 2026
 
 - Keep tickets accessible when their original page is missing, unavailable or redirects to a different anchor. Show the original page path beside the conversation.

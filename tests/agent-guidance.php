@@ -25,6 +25,7 @@ if (is_wp_error($guide)) throw new RuntimeException('Ability execution failed: '
 $assert($guide['identity']['authenticated'] && $guide['identity']['wordpress_user_id'] === $admin->ID);
 $assert(array_keys($guide['statuses']) === ['todo','doing','needs_info','review','done']);
 $assert(str_contains($guide['notes']['agent_only_or_uncertain'], 'public reply') && str_contains($guide['workflow'][2], 'one or two short sentences'));
+$assert(str_contains($guide['notes']['visibility_changes'], 'unless the user specifically requests') && str_contains($guide['notes']['visibility_changes'], 'updating status does not authorize a privacy change'));
 $assert(!str_contains(wp_json_encode($guide), 'fp_synthetic') && !isset($guide['identity']['email']));
 $mcp = class_exists('WP\\MCP\\Abilities\\DiscoverAbilitiesAbility');
 if ($mcp) {

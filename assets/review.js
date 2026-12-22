@@ -1921,6 +1921,21 @@
     const raw = field.value, start = raw.length - raw.trimStart().length, body = raw.trim();
     return { body, mentions: (field.feedbackpressMentionState?.ranges || []).filter(m => m.start >= start && m.end <= start + body.length).map(m => ({ id: m.id, start: m.start - start, end: m.end - start })) };
   }
+  function noteTitleContent(value, content, split = true) {
+    let title = value.trim(), body = content.body;
+    if (split && !body.trim() && typeof Intl.Segmenter === 'function') {
+      for (const sentence of new Intl.Segmenter(undefined, { granularity: 'sentence' }).segment(title)) {
+        const end = sentence.index + sentence.segment.length;
+        // Keep common honorifics/initials with the sentence; punctuation inside URLs and decimals is not a boundary.
+        if (!/[.!?。！？…][”’"'»)}\]]*\s*$/u.test(sentence.segment) || /(?:\b(?:Mr|Mrs|Ms|Dr|Prof|Sr|Jr|St|vs|etc)|\b[A-Z])\.\s*$/u.test(sentence.segment)) continue;
+        if (title.slice(end).trim()) { body = title.slice(end).trim(); title = title.slice(0, end).trim(); }
+        break;
+      }
+    }
+    if (!title) { message('Enter an issue title. Your draft is kept.'); return null; }
+    if (title.length > 20000 || body.length > 20000) { message('Titles and descriptions can each contain up to 20,000 characters. Your draft is kept.'); return null; }
+    return { ...content, title, body, ...(body !== content.body ? { mentions: [] } : {}) };
+  }
   function restoreMentionField(field, body, ranges) {
     field.value = body; const state = field.feedbackpressMentionState;
     if (state) { state.text = body; state.ranges = (ranges || []).map(m => ({ ...m })); mentionDrafts.set(state.key, { text: body, ranges: state.ranges }); }
@@ -1965,20 +1980,26 @@
   addEventListener('scroll', closeMentionMenu, { passive: true });
   window.visualViewport?.addEventListener('resize', () => requestAnimationFrame(positionMentionMenu));
   function commentEditor(comment, draft) {
+    if (draft.field === 'url') return issueUrlEditor(comment, draft);
     const form = el('form', { class: 'comment-editor', 'data-edit-comment': comment.id, 'data-edit-field': draft.field, 'data-inline-editor': !!draft.field, onsubmit: event => {
       event.preventDefault();
       if (draft.stale) return;
-      editDrafts.delete(comment.id);
+      let content = draft.field === 'title' ? { body: draft.body, mentions: draft.mentions } : readMentionField(form.querySelector('textarea[aria-label="Edit comment"]'));
+      if (draft.field && (draft.field === 'title' ? draft.title === comment.title : content.body === comment.body && JSON.stringify(content.mentions) === JSON.stringify(comment.mentions || []))) { editDrafts.delete(comment.id); mentionDrafts.delete('edit:' + comment.id); renderIssue(); return; }
+      if (comment.id === draft.issue) {
+        const note = noteTitleContent(draft.title, content, draft.field !== 'body' && !comment.target?.text_change);
+        if (!note) return;
+        content = note;
+      }
+      editDrafts.delete(comment.id); mentionDrafts.delete('edit:' + comment.id);
       if (draft.proposed !== undefined) stopTextSession();
-      const content = draft.field === 'title' ? { body: draft.body, mentions: draft.mentions } : readMentionField(form.querySelector('textarea[aria-label="Edit comment"]')); mentionDrafts.delete('edit:' + comment.id);
-      if (draft.field && (draft.field === 'title' ? draft.title === comment.title : content.body === comment.body && JSON.stringify(content.mentions) === JSON.stringify(comment.mentions || []))) { renderIssue(); return; }
-      enqueueShared('edit', `issues/${draft.issue}/comments/${comment.id}` + (c.privateNotes ? '/manage' : ''), { ...(c.privateNotes ? { action: 'edit' } : {}), author: name, author_email: email, ...content, ...(comment.id === draft.issue ? { title: draft.title, ...(draft.proposed !== undefined ? {proposed_text:draft.proposed} : {}) } : {}), revision: draft.revision }, [], null, draft.requestId || crypto.randomUUID());
+      enqueueShared('edit', `issues/${draft.issue}/comments/${comment.id}` + (c.privateNotes ? '/manage' : ''), { ...(c.privateNotes ? { action: 'edit' } : {}), author: name, author_email: email, ...content, ...(draft.proposed !== undefined ? {proposed_text:draft.proposed} : {}), revision: draft.revision }, [], null, draft.requestId || crypto.randomUUID());
       if (selected?.id === draft.issue) renderIssue();
     } });
     if (draft.stale) form.append(el('p', { class: 'warning' }, 'A newer edit exists. Your draft is kept below.'), button('Discard draft and reload', () => perform(form, async () => { const current = await (await api('issues/' + draft.issue)).json(); if (!draft.sidebar && selected?.id !== draft.issue) return; if (draft.sidebar) applyIssue(current); else selected = current; notice.hidden = true; const latest = comment.id === current.id ? current : current.activity.find(event => event.id === comment.id)?.payload; if (latest && (latest.owner_id || latest.author_id) === actorId) editComment({ ...latest, id: comment.id }, draft.issue, draft.sidebar); else { editDrafts.delete(comment.id); if (draft.sidebar) render(); else renderIssue(); } }), { class: 'fp-quiet' }));
-    if (comment.id === draft.issue && draft.field !== 'body') form.append(el(draft.field === 'title' ? 'textarea' : 'input', { ...(draft.field === 'title' ? { rows: 1, onkeydown: event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } } } : { value: draft.title }), required: true, maxlength: 120, 'aria-label': 'Edit issue title', oninput: event => { draft.title = event.target.value; } }, ...(draft.field === 'title' ? [draft.title] : [])));
+    if (comment.id === draft.issue && draft.field !== 'body') form.append(el(draft.field === 'title' ? 'textarea' : 'input', { ...(draft.field === 'title' ? { rows: 1, onkeydown: event => { if (event.key === 'Enter' && !event.isComposing) { event.preventDefault(); form.requestSubmit(); } } } : { value: draft.title }), required: true, 'aria-label': 'Edit issue title', oninput: event => { draft.title = event.target.value; } }, ...(draft.field === 'title' ? [draft.title] : [])));
     if (draft.proposed !== undefined) form.append(el('label',{},'Suggested wording',el('textarea',{name:'proposed_text',required:true,maxlength:10000,'aria-label':'Edit suggested wording',oninput:event=>{draft.proposed=event.target.value;}},draft.proposed)));
-    if (draft.field !== 'title') form.append(mentionField(el('textarea', { rows: draft.field ? 1 : 3, required: comment.id !== draft.issue && comment.body !== '' && !selected.files.some(file => file.comment_id === comment.id && !file.screenshot), maxlength: 10000, 'aria-label': 'Edit comment', 'aria-keyshortcuts': 'Meta+Enter Control+Enter', oninput: event => { draft.body = event.target.value; } }, draft.body), 'edit:' + comment.id, draft.mentions, () => comment.visibility !== 'private' && (draft.sidebar || selected?.visibility !== 'private')));
+    if (draft.field !== 'title') form.append(mentionField(el('textarea', { rows: draft.field ? 1 : 3, required: comment.id !== draft.issue && comment.body !== '' && !selected.files.some(file => file.comment_id === comment.id && !file.screenshot), maxlength: comment.id === draft.issue ? 20000 : 10000, 'aria-label': 'Edit comment', 'aria-keyshortcuts': 'Meta+Enter Control+Enter', oninput: event => { draft.body = event.target.value; } }, draft.body), 'edit:' + comment.id, draft.mentions, () => comment.visibility !== 'private' && (draft.sidebar || selected?.visibility !== 'private')));
     if (!draft.field) form.append(el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'fp-primary', disabled: !!draft.stale, title: 'Save comment', 'data-tooltip-shortcut': submitShortcut }, 'Save'), button('Cancel', () => { editDrafts.delete(comment.id); mentionDrafts.delete('edit:' + comment.id); notice.hidden = true; renderNoteSurfaces(draft.issue, draft.sidebar); if (draft.sidebar) panel.querySelector(`[data-issue="${draft.issue}"] .note-actions-trigger`)?.focus({ preventScroll: true }); }, { class: 'fp-quiet', 'aria-keyshortcuts': 'Escape', 'data-cancel-edit': true })));
     return form;
   }
@@ -2131,6 +2152,7 @@
       if (privateNote) editPrivateNote(item, issueId);
       else editComment(item, issueId, sidebar);
     }));
+    if (kind === 'issue' && editable && c.privateNotes) menu.append(action('Edit URL', () => editIssueUrl(item, sidebar)));
     if (kind === 'issue' && canShareIssue(item)) menu.append(action('Copy magic link', () => copyIssueReviewLink(item, trigger)));
     if (kind === 'issue' && item.target.selector && !item.target.text_change) menu.append(action('Make page note', () => withIdentity(() => saveIssueTarget(item, pageNoteTarget()))));
     if (editable && c.privateNotes) {
@@ -2154,6 +2176,44 @@
       menu.style.visibility = 'visible';
     });
     return el('span', { class: 'note-action-container' }, trigger, menu);
+  }
+  function editIssueUrl(issue, sidebar = false) {
+    if (!c.privateNotes || !ownsComment(issue) || issue.pending) return;
+    editDrafts.set(issue.id, { issue: issue.id, field: 'url', sidebar, url: c.home + issue.path, revision: issue.revision });
+    renderNoteSurfaces(issue.id, sidebar);
+    (sidebar ? panel : issuePopup).querySelector(`[data-edit-comment="${issue.id}"] input`)?.focus({ preventScroll: true });
+  }
+  function noteUrlPath(value) {
+    let path = value.trim();
+    if (/^https?:\/\//i.test(path)) {
+      const url = new URL(path), home = new URL(c.home);
+      if (url.origin !== home.origin || url.username || url.password || url.hash || homePath && url.pathname !== homePath && !url.pathname.startsWith(homePath + '/')) throw new Error('Enter a page URL on this site, without a fragment or credentials.');
+      path = (url.pathname.slice(homePath.length) || '/') + url.search;
+    }
+    let decoded;
+    try { decoded = decodeURIComponent(path); } catch (_) { throw new Error('Enter a valid page URL or a path starting with /.'); }
+    if (!path.startsWith('/') || path.startsWith('//') || path.length > 2000 || /[\\\s#]/.test(path) || /[\\\r\n\u0000]/.test(decoded) || decoded.startsWith('//')) throw new Error('Enter a valid page URL or a path starting with /.');
+    return path;
+  }
+  function issueUrlEditor(issue, draft) {
+    const cancel = () => { if (draft.saving) return; editDrafts.delete(issue.id); renderNoteSurfaces(issue.id, draft.sidebar); };
+    const form = el('form', { class: 'comment-editor', 'data-edit-comment': issue.id, onsubmit: event => {
+      event.preventDefault();
+      if (draft.saving || draft.stale) return;
+      let path;
+      try { path = noteUrlPath(draft.url); } catch (error) { message(error.message); return; }
+      if (path === issue.path) return cancel();
+      draft.saving = true;
+      perform(form, async () => {
+        const updated = await (await api(`issues/${issue.id}/manage`, { method: 'POST', body: { action: 'url', path, revision: draft.revision } })).json();
+        editDrafts.delete(issue.id); cancelLocate();
+        applyIssue(updated); renderNoteSurfaces(issue.id, draft.sidebar); message('Note URL updated.');
+      }).finally(() => { draft.saving = false; });
+    } }, el('label', {}, 'Note URL', el('input', { type: 'text', inputmode: 'url', required: true, maxlength: 4096, value: draft.url, 'aria-label': 'Note URL', oninput: event => { draft.url = event.target.value; } })),
+    el('small', { class: 'subtle' }, 'Use a URL on this site or a path such as /about/. The note and its replies stay together.'),
+    draft.stale ? el('p', { class: 'warning' }, 'This note changed elsewhere. Your URL draft is kept. Cancel and reopen Edit URL to use the latest version.') : null,
+    el('div', { class: 'actions' }, el('button', { type: 'submit', class: 'fp-primary', disabled: !!draft.stale }, 'Save URL'), button('Cancel', cancel, { class: 'fp-quiet', 'data-cancel-edit': true, 'aria-keyshortcuts': 'Escape' })));
+    return form;
   }
   function deleteIssueShortcut(issue) {
     if (!c.privateNotes || !ownsComment(issue) || deletingIssues.has(issue.id) || editDrafts.has(issue.id)) return;
@@ -2505,6 +2565,8 @@
 
   function renderDraft(selection = null) {
     const files = [];
+    const visibility = el('input', { type: 'checkbox', name: 'private', role: 'switch', 'aria-description': 'Visible only to your logged-in WordPress email.', onchange: () => { closeMentionMenu(); form.elements.body.feedbackpressMentionEnabled?.(); } });
+    const privacy = c.privateNotes ? el('label', { class: 'private-reply-toggle' }, visibility, el('span', { class: 'private-switch-track', 'aria-hidden': 'true' }), el('span', { class: 'private-switch-label' }, 'Private note')) : null;
     const input = el('input', { type: 'file', name: 'files', 'aria-label': 'Attachments', class: 'visually-hidden', tabindex: '-1', accept: attachmentAccept, multiple: true });
     const attached = el('div', { class: 'attached-files', 'aria-live': 'polite' });
     function renderFiles() {
@@ -2527,13 +2589,13 @@
     };
     setInitialStatus('todo');
     const form = el('form', { onsubmit: submitDraft }, initialStatus,
-      el('input', { name: 'title', type: 'text', class: 'composer-title', required: true, maxlength: 120, placeholder: 'Short issue title', 'aria-label': 'Issue title' }),
+      el('input', { name: 'title', type: 'text', class: 'composer-title', required: true, placeholder: 'Issue title', 'aria-label': 'Issue title' }),
       el('label', { class: 'visually-hidden', for: 'fp-comment' }, 'What needs to change?'),
       el('div', { class: 'composer-field' },
-        mentionField(el('textarea', { id: 'fp-comment', name: 'body', rows: 3, maxlength: 10000, placeholder: 'Description (optional)…', 'aria-keyshortcuts': 'Meta+Enter Control+Enter' }), 'draft:' + draftOperation),
+        mentionField(el('textarea', { id: 'fp-comment', name: 'body', rows: 3, maxlength: 20000, placeholder: 'Description (optional)…', 'aria-keyshortcuts': 'Meta+Enter Control+Enter' }), 'draft:' + draftOperation, [], () => !visibility.checked),
         button(icon('attach'), () => input.click(), { class: 'fp-icon-button attachment-button', 'aria-label': 'Attach files', title: 'Attach files (15 MiB each)' })),
       input, attached,
-      el('div', { class: 'composer-footer' }, el('button', { type: 'submit', class: 'fp-primary', title: 'Submit feedback', 'data-tooltip-shortcut': submitShortcut, 'aria-keyshortcuts': 'Meta+Enter Control+Enter' }, 'Submit feedback')));
+      el('div', { class: 'composer-footer' }, privacy, el('button', { type: 'submit', class: 'fp-primary', title: 'Submit feedback', 'data-tooltip-shortcut': submitShortcut, 'aria-keyshortcuts': 'Meta+Enter Control+Enter' }, 'Submit feedback')));
     let mode = 'note', proposed = '', original = '';
     const textNode = editableTextNode(draft);
     if (textNode) { original = textNode.textContent; proposed = original; }
@@ -2628,6 +2690,7 @@
   }
   function positionDraft() {
     sizeInlineFields();
+    draftPin.classList.toggle('classic-pin', markerStyle !== 'sticky');
     const surface = draft ? composer : selected && !issuePopup.hidden ? issuePopup : null;
     const anchor = draft || selected?.target;
     if (!surface || !anchor || surface.hidden) return;
@@ -2730,8 +2793,12 @@
     const invalidAttachment = files.map(attachmentError).find(Boolean); if (invalidAttachment) return message(invalidAttachment);
     const change = form.feedbackpressTextChange;
     if (change && (!change.proposed.trim() || change.proposed.length > 10000 || change.original === change.proposed || !textSession?.node.isConnected || textSession.node.textContent !== textSession.last)) return message('Change the replacement wording before saving the suggestion.');
+    const content = change ? { title: 'Text change: ' + change.original.trim().slice(0,105), body: '' } : noteTitleContent(data.get('title'), readMentionField(form.elements.body));
+    if (!content) return;
     const target = change ? {...draft, text_change:change} : draft, capturePromise = screenshot;
-    enqueueShared('create', 'issues', { author: name, author_email: email, title: change ? 'Text change: ' + change.original.trim().slice(0,105) : data.get('title'), status: data.get('status'), ...(change ? {body:''} : readMentionField(form.elements.body)), path: pagePath, target }, files, capturePromise, draftOperation);
+    const privateNote = form.elements.private?.checked;
+    if (privateNote && !c.privateNotes) return message('Reload and log in to save a private note. Your draft is kept.');
+    enqueueShared('create', 'issues', { author: name, author_email: email, ...content, ...(privateNote ? { visibility: 'private', mentions: [] } : {}), status: data.get('status'), path: pagePath, target }, files, capturePromise, draftOperation);
     closeDraft(); picking = !change; updatePlacementCursor(); drawPins();
     if (change) notice.hidden=true; else message('Click to drop another pin. Press C or Escape to exit.');
   }
@@ -3706,7 +3773,8 @@
     const issueId = kind === 'create' ? null : path.split('/')[1];
     const current = issueCache.get(issueId)?.issue || (selected?.id === issueId ? selected : null) || issues.find(issue => issue.id === issueId) || pageIssues.find(issue => issue.id === issueId);
     const job = { id: key, scope: cacheKey, kind, path, body, files: files.map(file => ({ file, key: crypto.randomUUID(), screenshot: false })), phase: 'text', issueId, issuePath: kind === 'create' ? body.path : current?.path || pagePath, createdAt: new Date().toISOString(), capturePending: Boolean(capturePromise) };
-    job.private = current?.visibility === 'private' || (kind === 'edit' && current?.activity.some(event => event.id === path.split('/')[3] && event.payload.visibility === 'private'));
+    job.private = body.visibility === 'private' || current?.visibility === 'private' || (kind === 'edit' && current?.activity.some(event => event.id === path.split('/')[3] && event.payload.visibility === 'private'));
+    if (job.private && kind === 'create') privateIssueIds.add(job.id);
     sharedJobs.set(job.id, job); showPendingCreate(job); renderJobs();
     if (current) applyIssue(current, false, kind === 'reply' ? { from: job.id, to: job.id } : null);
     if (kind === 'reply') revealThreadEntry(job.issueId, job.id);

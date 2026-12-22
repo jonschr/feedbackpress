@@ -50,7 +50,22 @@ async function scenario({width,height,dpr=1,point,pageFeedback=false,delay=false
   await p.keyboard.press('c');await target.click({position:{x:10,y:10}});
   await composer.waitFor();assert.equal(await cursor(),'help');
   assert.equal(await p.locator('.placement-press').count(),0,'Numbered pins must not reuse cached pushpin press artwork');
-  await p.keyboard.press('Escape');assert.equal(await cursor(),'help');
+  const draftMarker=p.locator('.draft-pin'),draftArtwork=draftMarker.locator('.pin-art');
+  assert.equal(await draftMarker.isVisible(),true,'Keep a location marker while composing');
+  assert.equal(await draftMarker.evaluate(n=>getComputedStyle(n).pointerEvents),'none','Draft markers must not intercept page interactions');
+  assert.equal(await draftArtwork.isVisible(),false,'Numbered-pin drafts must never show 3D pushpin artwork');
+  const flat=await draftMarker.evaluate(n=>{const s=getComputedStyle(n);return {width:s.width,height:s.height,background:s.backgroundColor,radius:s.borderRadius}});
+  assert.equal(flat.width,'30px');assert.equal(flat.height,'30px');assert.equal(flat.radius,'50%');assert.notEqual(flat.background,'rgba(0, 0, 0, 0)');
+  const location=()=>draftMarker.evaluate(n=>({left:n.style.left,top:n.style.top})),anchor=await location();
+  await composer.getByRole('textbox',{name:'Issue title',exact:true}).fill('Keep this unsent draft');
+  await p.getByRole('button',{name:'Markers: numbered pins',exact:true}).click();
+  assert.equal(await draftArtwork.isVisible(),true,'Enabling sticky notes updates the open draft marker');
+  assert.deepEqual(await location(),anchor,'Changing marker style keeps the draft anchor');
+  await p.getByRole('button',{name:'Markers: sticky notes',exact:true}).click();
+  assert.equal(await draftArtwork.isVisible(),false,'Disabling sticky notes clears draft pushpin artwork immediately');
+  assert.deepEqual(await location(),anchor);
+  assert.equal(await composer.getByRole('textbox',{name:'Issue title',exact:true}).inputValue(),'Keep this unsent draft');
+  await p.keyboard.press('Escape');assert.equal(await cursor(),'help');assert.equal(await draftMarker.isVisible(),false);
  }
  assert.deepEqual(errors,[]);await ctx.close();console.log('PASS '+name);
 }

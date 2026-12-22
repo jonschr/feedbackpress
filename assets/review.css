@@ -328,7 +328,7 @@ header { justify-content: space-between; margin-bottom: 12px; }
 .composer textarea { display: block; min-height: 112px; max-height: 240px; padding: 10px 10px 42px; border: 0; border-radius: var(--fp-radius-control); background: transparent; resize: vertical; }
 .composer textarea:focus-visible { outline: none; }
 .attachment-button { position: absolute; bottom: 4px; left: 4px; }
-.composer-footer { display: flex; justify-content: flex-end; margin-top: 12px; }
+.composer-footer { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; }
 .attached-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .attached-file small { min-width: 0; overflow-wrap: anywhere; }
 .attached-files:empty { display: none; }
@@ -640,7 +640,8 @@ header { justify-content: space-between; margin-bottom: 12px; }
   .pin-cap { color: Canvas; }
   .sticky-title { color: CanvasText; }
 }
-.draft-pin { z-index: 2147483603; pointer-events: none; width: 36px; height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.pin.draft-pin { z-index: 2147483603; pointer-events: none; }
+.draft-pin:not(.classic-pin) { width: 36px; height: 40px; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
 .placement-press { position: fixed; z-index: 2147483646; width: 110px; height: 124px; pointer-events: none; }
 .placement-art { display: block; width: 110px; height: 124px; overflow: visible; pointer-events: none; }
 
